@@ -1,183 +1,186 @@
 # yeelight-re
 
-Toolkit reverse engineering dan kontrol **lokal 100% offline** untuk **Yeelight Smart LED Bulb (Color) Generasi 2 — model `YLDP06YL`** (dikenal di ekosistem smart home sebagai `color2`).
+A 100% local, fully offline reverse-engineering and control toolkit for the **Yeelight Smart LED Bulb (Color) Generation 2 — model `YLDP06YL`** (known in the smart-home ecosystem as `color2`).
 
-Tool ini **tidak pernah login** ke akun Yeelight, Mi Home, atau cloud mana pun. Semua komunikasi berjalan langsung di LAN Anda: discovery SSDP di UDP `1982`, kontrol JSON-RPC di TCP `55443`, dan protokol darurat miIO di UDP `54321`.
+This tool never logs in to a Yeelight, Mi Home, or any other cloud account. All communication stays directly on your LAN: SSDP discovery over UDP `1982`, JSON-RPC control over TCP `55443`, and the emergency miIO protocol over UDP `54321`.
 
 > [!NOTE]
-> **Karakteristik Utama:**
-> - **Zero-dependency**: Murni menggunakan pustaka bawaan Python (Python 3.9+). Bahkan modul AES-128-CBC ditulis murni tanpa `cryptography` / `pycryptodome`.
-> - **Siap Pakai**: Tersedia versi aplikasi mandiri Windows (`.exe`) baik untuk Desktop GUI maupun CLI.
-> - **Mandiri (No Cloud)**: Mendukung provisioning Wi-Fi tanpa aplikasi HP dan pembukaan port kontrol LAN secara lokal.
+> **Key characteristics:**
+> - **Zero dependencies**: Uses only the Python standard library (Python 3.9+). Even the AES-128-CBC module is implemented in pure Python, without `cryptography` or `pycryptodome`.
+> - **Ready to use**: Standalone Windows applications (`.exe`) are available for both the desktop GUI and CLI.
+> - **Fully local (no cloud)**: Supports Wi-Fi provisioning without a phone app and opens LAN control locally.
 
 ---
 
-## Daftar Isi
-- [Download & Langsung Pakai (Windows)](#download--langsung-pakai-windows)
-- [Versi iPhone (iOS)](#versi-iphone-ios)
-- [Status Fitur](#status-fitur)
-- [Panduan Penggunaan](#panduan-penggunaan)
-  - [1. Desktop GUI (Paling Mudah)](#1-desktop-gui-paling-mudah)
+## Table of Contents
+- [Download and Quick Start (Windows)](#download-and-quick-start-windows)
+- [iPhone Version (iOS)](#iphone-version-ios)
+- [Feature Status](#feature-status)
+- [Usage Guide](#usage-guide)
+  - [1. Desktop GUI (Easiest)](#1-desktop-gui-easiest)
   - [2. Command Line (CLI)](#2-command-line-cli)
-  - [3. Pairing Lampu Baru / Ter-reset (Tanpa App HP)](#3-pairing-lampu-baru--ter-reset-tanpa-app-hp)
-  - [4. Dashboard Web Lokal](#4-dashboard-web-lokal)
+  - [3. Pairing a New or Reset Bulb (No Phone App)](#3-pairing-a-new-or-reset-bulb-no-phone-app)
+  - [4. Local Web Dashboard](#4-local-web-dashboard)
   - [5. Interactive REPL](#5-interactive-repl)
-- [Penggunaan sebagai Library Python](#penggunaan-sebagai-library-python)
-- [Emulator (Uji Tanpa Hardware)](#emulator-uji-tanpa-hardware)
+- [Using it as a Python Library](#using-it-as-a-python-library)
+- [Emulator (Test Without Hardware)](#emulator-test-without-hardware)
 - [Troubleshooting](#troubleshooting)
-- [Struktur Repositori](#struktur-repositori)
-- [Build Sendiri (PyInstaller)](#build-sendiri-pyinstaller)
-- [Dokumentasi Lanjutan](#dokumentasi-lanjutan)
+- [Repository Structure](#repository-structure)
+- [Build from Source (PyInstaller)](#build-from-source-pyinstaller)
+- [License and Disclaimer](#license-and-disclaimer)
 
 ---
 
-## Download & Langsung Pakai (Windows)
+## Download and Quick Start (Windows)
 
-Build portabel siap pakai sudah tersedia di folder `dist\`:
+Download the latest Windows desktop GUI and CLI builds from the
+[**GitHub Releases page**](https://github.com/cyborganeh/yeelight-re/releases).
 
-| File | Keterangan |
+Portable, ready-to-use builds are also available in the `dist\` directory:
+
+| File | Description |
 |---|---|
-| [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe) | **Aplikasi GUI Desktop** (klik dua kali, bertema modern dark, tanpa konsol) |
-| [`dist\yeelight-re.exe`](dist/yeelight-re.exe) | **CLI Tool** satu berkas (±6,5 MB, langsung jalan di CMD/PowerShell) |
-| [`dist\yeelight-re-0.3.0-win64.zip`](dist/yeelight-re-0.3.0-win64.zip) | Paket zip lengkap berisi GUI, CLI, dan petunjuk pemakaian |
+| [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe) | **Desktop GUI application** (double-click, modern dark theme, no console) |
+| [`dist\yeelight-re.exe`](dist/yeelight-re.exe) | Single-file **CLI tool** (approximately 6.5 MB, runs directly in CMD/PowerShell) |
+| [`dist\yeelight-re-0.3.0-win64.zip`](dist/yeelight-re-0.3.0-win64.zip) | Complete ZIP package containing the GUI, CLI, and usage instructions |
 
-Executable ini **tidak membutuhkan instalasi Python, akun, atau koneksi internet**.
+These executables do not require Python installation, an account, or an internet connection.
 
 > [!TIP]
-> Karena executable dibuat lokal dan belum ditandatangani sertifikat berbayar, Windows SmartScreen mungkin menampilkan peringatan saat pertama kali dijalankan. Klik **More info** → **Run anyway**.
+> Because the executable was built locally and is not signed with a paid certificate, Windows SmartScreen may show a warning the first time it is run. Click **More info** → **Run anyway**.
 
 ---
 
-## Versi iPhone (iOS)
+## iPhone Version (iOS)
 
-Aplikasi **native SwiftUI** untuk iPhone tersedia di folder [`ios/`](ios/README.md).
-Semua logika protokol (`protocol.py`, `client.py`, `discovery.py`, `miio.py`)
-diporting langsung ke Swift tanpa dependency pihak ketiga.
+A **native SwiftUI** iPhone application is available in the [`ios/`](ios/README.md) directory.
+The protocol logic in `protocol.py`, `client.py`, `discovery.py`, and `miio.py`
+was ported directly to Swift without third-party dependencies.
 
-| Aspek | Keterangan |
+| Aspect | Description |
 |---|---|
 | Minimum iOS | 16.0 |
-| Fitur | Kontrol daya/warna/CT, 9 scene, 5 flow, timer, ganti nama, raw command, **pindai subnet TCP 55443**, miIO LAN Control |
-| Tidak ada | Login, cloud, telemetri, iklan, langganan |
-| Distribusi | **IPA unsigned** yang Anda tandatangani sendiri dengan Apple ID gratis via Sideloadly / AltStore |
+| Features | Power/color/CT control, 9 scenes, 5 flows, timer, rename, raw commands, **TCP 55443 subnet scan**, miIO LAN control |
+| Not included | Login, cloud, telemetry, ads, subscriptions |
+| Distribution | **Unsigned IPA** signed manually with a free Apple ID through Sideloadly or AltStore |
 
-### Unduh IPA siap pakai
+### Download the ready-built IPA
 
-IPA hasil build otomatis tersedia di halaman
-[**Releases**](https://github.com/cyborganeh/yeelight-re/releases) repo ini
-(asset `yeelight-ios-0.1.0.ipa`). Tidak perlu Mac untuk memakainya — cukup
-Sideloadly/AltStore.
+The automatically built IPA is available on this repository's
+[**Releases**](https://github.com/cyborganeh/yeelight-re/releases) page
+(asset `yeelight-ios-0.1.0.ipa`). A Mac is not required; Sideloadly or AltStore
+is sufficient.
 
-### Cara build (di Mac)
+### Build on macOS
 
 ```bash
 cd yeelight-re/ios
 bash build.sh
 ```
 
-Hasil: `dist/yeelight-ios-0.1.0.ipa` — lalu pasang dengan Sideloadly atau
-AltStore. Apple ID gratis cukup; tidak perlu akun developer berbayar.
+Result: `dist/yeelight-ios-0.1.0.ipa`, which can then be installed with Sideloadly or
+AltStore. A free Apple ID is sufficient; a paid developer account is not required.
 
 > [!IMPORTANT]
-> - IPA **belum** ikut di repo karena harus dikompilasi dengan Xcode di macOS.
->   Skrip build menyiapkan semuanya otomatis (termasuk `xcodegen` bila belum ada).
-> - Tanda tangan Apple ID gratis berlaku **7 hari**, lalu app harus ditandatangani
->   ulang. Sideloadly/AltStore bisa memperbarui otomatis.
-> - Saat pertama memindai, iOS akan meminta izin **Local Network** — wajib
->   **Allow**, kalau tidak lampu tidak akan ditemukan.
+> - The IPA is **not included** in this repository because it must be compiled with Xcode on macOS.
+>   The build script prepares everything automatically, including `xcodegen` if it is missing.
+> - A free Apple ID signature is valid for **7 days**, after which the app must be signed again.
+>   Sideloadly or AltStore can update it automatically.
+> - On the first scan, iOS asks for **Local Network** permission. This is required;
+>   if you do not allow it, the bulb cannot be discovered.
 
-Detail lengkap, termasuk troubleshooting izin dan alternatif AltStore, ada di
+Full details, including permission troubleshooting and AltStore alternatives, are available in
 [`ios/README.md`](ios/README.md).
 
 ---
 
-## Status Fitur
+## Feature Status
 
-| Bagian | Status | Deskripsi |
+| Area | Status | Description |
 |---|:---:|---|
-| **Desktop GUI** | ✅ Jalan | 4 tab: Kontrol, Efek, miIO & Diagnosa, Info & Raw (power, warna, CT, scene, flow, music, timer, raw) |
-| **Timer Mati Otomatis** | ✅ Jalan | `set_scene ["auto_delay_off", bright, menit]` dari GUI (tab Efek) atau raw command |
-| **Discovery SSDP** | ✅ Jalan | Deteksi multicast UDP 1982 (cepat, tapi bisa diblokir router) |
-| **Pindai Subnet (IP dinamis)** | ✅ Jalan | Sapu TCP 55443 seluruh subnet, lalu kenali tiap lampu (nama/model/daya/kecerahan); otomatis dipakai GUI kalau IP tersimpan sudah tidak menjawab |
-| **Kontrol Lokal Persisten** | ✅ Jalan | JSON-RPC di TCP 55443 dengan penanganan event asinkron |
-| **Music Mode** | ✅ Jalan | Mode streaming low-latency via UDP (melewati kuota 60 cmd/menit) |
-| **Provisioning Wi-Fi (Tanpa App)** | ✅ Jalan | Hubungkan lampu baru/ter-reset ke Wi-Fi rumah via miIO (`wifi-setup`) |
-| **Unlock LAN Control (miIO)** | ✅ Jalan | Membuka TCP 55443 via `set_ps cfg_lan_ctrl=1` tanpa aplikasi resmi |
-| **Local Web Dashboard** | ✅ Jalan | Dashboard browser mandiri di `http://127.0.0.1:8765/` |
-| **Bulb In-Process Emulator** | ✅ Jalan | Mensimulasikan bulb lengkap untuk pengembangan tanpa lampu fisik |
-| **Unit & Integration Tests** | ✅ Lulus | 47 skenario pengujian dengan cakupan AES, protocol, client, discovery (termasuk scan), miIO, dan CLI |
+| **Desktop GUI** | ✅ Works | 4 tabs: Control, Effects, miIO & Diagnostics, and Info & Raw (power, color, CT, scenes, flow, music, timer, raw commands) |
+| **Automatic-Off Timer** | ✅ Works | `set_scene ["auto_delay_off", bright, minutes]` from the GUI (Effects tab) or as a raw command |
+| **SSDP Discovery** | ✅ Works | UDP 1982 multicast detection (fast, but may be blocked by routers) |
+| **Subnet Scan (Dynamic IP)** | ✅ Works | Scans TCP 55443 across the subnet, then identifies each bulb (name/model/power/brightness); the GUI automatically uses this if the saved IP stops responding |
+| **Persistent Local Control** | ✅ Works | JSON-RPC over TCP 55443 with asynchronous event handling |
+| **Music Mode** | ✅ Works | Low-latency UDP streaming (bypasses the 60 commands/minute limit) |
+| **Wi-Fi Provisioning (No App)** | ✅ Works | Connect a new or reset bulb to your home Wi-Fi with miIO (`wifi-setup`) |
+| **Unlock LAN Control (miIO)** | ✅ Works | Opens TCP 55443 with `set_ps cfg_lan_ctrl=1` without the official app |
+| **Local Web Dashboard** | ✅ Works | Standalone browser dashboard at `http://127.0.0.1:8765/` |
+| **In-Process Bulb Emulator** | ✅ Works | Simulates a complete bulb for development without physical hardware |
+| **Unit and Integration Tests** | ✅ Passing | 47 test scenarios covering AES, protocol, client, discovery (including scanning), miIO, and CLI |
 
 ---
 
-## Panduan Penggunaan
+## Usage Guide
 
-### 1. Desktop GUI (Paling Mudah)
+### 1. Desktop GUI (Easiest)
 
-Cukup klik dua kali [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe).
+Double-click [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe).
 
-![Tampilan GUI yeelight-re](docs/gui.png)
+![yeelight-re GUI](docs/gui.png)
 
 ```text
 +------------------------------------------------------------------------+
-|  yeelight-re                        YLDP06YL · kontrol lokal           |
-|  tanpa cloud                                           [Terhubung]      |
+|  yeelight-re                        YLDP06YL · local control           |
+|  no cloud                                             [Connected]      |
 +------------------------------------------------------------------------+
-| IP bulb [192.168.1.8] Port [55443] [Cari bulb] [Pindai subnet]          |
-|                        [Hubungkan] [Unlock LAN (miIO)] [Pairing Wi-Fi]  |
+| Bulb IP [192.168.1.8] Port [55443] [Find bulb] [Scan subnet]           |
+|                         [Connect] [Unlock LAN (miIO)] [Wi-Fi Pairing]  |
 +------------------------------------------------------------------------+
-| Subnet [192.168.1.0/24]  kosongkan = semua jaringan lokal              |
-|                          IP berubah? klik Pindai subnet                 |
+| Subnet [192.168.1.0/24]  leave blank = all local networks              |
+|                            IP changed? click Scan subnet                |
 +------------------------------------------------------------------------+
-| [ Kontrol ] [ Efek ] [ miIO & Diagnosa ] [ Info & Raw ]                 |
+| [ Control ] [ Effects ] [ miIO & Diagnostics ] [ Info & Raw ]           |
 |                                                                         |
-|  Kontrol          daya, kecerahan 1-100%, color picker, swatch,         |
-|                   slider suhu warna, HSV, status langsung               |
-|  Efek             9 scene, flow animasi, music mode, timer mati         |
-|  miIO & Diagnosa  handshake miIO, unlock LAN Control, diagnosa lengkap  |
-|  Info & Raw       IP/model/firmware/nama, ganti nama, raw command       |
+|  Control          power, brightness 1–100%, color picker, swatches,     |
+|                   CT slider, live HSV/status                           |
+|  Effects          9 scenes, flow animations, music mode, off timer      |
+|  miIO & Diagnostics miIO handshake, LAN Control unlock, full diagnostics|
+|  Info & Raw       IP/model/firmware/name, rename, raw command           |
 +------------------------------------------------------------------------+
-| Log aktivitas (timestamp + level, tombol Bersihkan)                     |
+| Activity log (timestamp + level, Clear button)                         |
 +------------------------------------------------------------------------+
 ```
 
-**Yang bisa dilakukan dari GUI:**
+**What you can do in the GUI:**
 
-| Tab | Fitur |
+| Tab | Features |
 |---|---|
-| **Kontrol** | Tombol daya, slider kecerahan, color picker, 10 swatch warna, slider CT 1700–6500 K, slider hue/saturation |
-| **Efek** | 9 preset scene (Baca, Santai, Malam, Fokus, Film, Senja, Hutan, Laut, Lilin), flow animasi dengan jumlah loop, demo music mode (rainbow/pulse/white), timer mati otomatis |
-| **miIO & Diagnosa** | Cek handshake miIO, unlock LAN Control, diagnosa jaringan lengkap, kolom token manual |
-| **Info & Raw** | Detail perangkat dari SSDP + API LAN, ganti nama bulb, kirim raw JSON-RPC untuk reverse engineering |
+| **Control** | Power button, brightness slider, color picker, 10 color swatches, CT slider (1700–6500 K), hue/saturation sliders |
+| **Effects** | 9 scene presets (Reading, Relax, Night, Focus, Movie, Sunset, Forest, Ocean, Candlelight), flow animations with loop count, music mode demos (rainbow/pulse/white), automatic-off timer |
+| **miIO & Diagnostics** | miIO handshake check, LAN Control unlock, complete network diagnostics, manual token field |
+| **Info & Raw** | Device details from SSDP and the LAN API, rename the bulb, send raw JSON-RPC commands for reverse engineering |
 
-1. Klik tombol **Cari bulb** untuk mendeteksi IP lampu secara otomatis, atau masukkan IP manual.
-2. Klik **Hubungkan**.
-3. Jika port kontrol lampu masih terkunci, GUI mendeteksi sendiri lalu menawarkan **unlock lewat miIO**. Setelah berhasil, GUI otomatis menghubungkan ulang.
-4. Pengaturan IP/port/subnet terakhir disimpan di `%APPDATA%\yeelight-re\gui.json`.
+1. Click **Find bulb** to detect the bulb IP automatically, or enter it manually.
+2. Click **Connect**.
+3. If LAN control is still locked, the GUI detects this and offers **unlock through miIO**. After success, it reconnects automatically.
+4. The last IP, port, and subnet settings are saved in `%APPDATA%\yeelight-re\gui.json`.
 
-#### IP lampu berubah-ubah (DHCP)? Pakai **Pindai subnet**
+#### Bulb IP changing (DHCP)? Use **Scan subnet**
 
-SSDP hanya bekerja kalau router meneruskan multicast. Untuk IP dinamis, tombol
-**Pindai subnet** lebih ampuh: GUI menyapu seluruh subnet lewat TCP 55443, lalu
-mengenali setiap host yang menjawab sebagai Yeelight (nama, model, daya,
-kecerahan).
+SSDP only works when the router forwards multicast. For dynamic IP addresses, the
+**Scan subnet** button is more reliable: the GUI scans the entire subnet over TCP
+55443 and identifies every host that responds as a Yeelight (name, model, power,
+and brightness).
 
-- **Satu lampu ditemukan** → IP diisi otomatis dan GUI langsung menghubungkan.
-- **Beberapa lampu ditemukan** → semua IP masuk ke dropdown; pilih satu, klik Hubungkan.
-- **Isi kolom Subnet** kalau jaringan Anda bukan `/24` standar (mis. `192.168.0.0/24`).
-  Kosongkan untuk memindai semua antarmuka jaringan PC (`/24` masing-masing),
-  jadi tetap ketemu walau Anda punya Wi-Fi + Ethernet + VPN sekaligus.
-- **Saat GUI dibuka**, kalau IP tersimpan tidak menjawab, GUI otomatis memindai
-  subnet dan menyambung ke lampu yang ditemukan. Jadi setelah lampu dapat IP baru,
-  Anda cukup membuka aplikasi.
-- Saat koneksi terputus di tengah pemakaian, log akan mengingatkan untuk klik
-  **Pindai subnet**.
+- **One bulb found** → the IP is filled automatically and the GUI connects immediately.
+- **Multiple bulbs found** → all IP addresses are placed in the dropdown; select one and click Connect.
+- **Fill in the Subnet field** if your network is not a standard `/24` (for example, `192.168.0.0/24`).
+  Leave it blank to scan all local network interfaces on the PC (`/24` per interface),
+  so it also works if you have Wi-Fi, Ethernet, and VPN connected simultaneously.
+- **On GUI startup**, if the saved IP does not respond, the GUI automatically scans
+  the subnet and connects to a discovered bulb. After a bulb receives a new IP,
+  simply reopen the app.
+- When the connection drops during use, the log reminds you to click
+  **Scan subnet**.
 
 > [!TIP]
-> Cara permanen: atur *DHCP Reservation* / *Static Lease* untuk MAC lampu di
-> router, supaya IP-nya tidak berubah lagi. Fitur pindai tetap berguna untuk
-> kasus pindah jaringan atau router di-reset.
+> For a permanent solution, set a **DHCP reservation/static lease** for the bulb's MAC address
+> in the router so its IP does not change. Scanning remains useful when changing
+> networks or resetting the router.
 
-GUI juga bisa dibuka dari CLI:
+The GUI can also be opened from the CLI:
 
 ```powershell
 yeelight-re gui --ip 192.168.1.8
@@ -185,65 +188,68 @@ python -m yeelight_re.gui --ip 192.168.1.8
 ```
 
 > [!NOTE]
-> Pada build `yeelight-re.exe`, Tkinter tidak disertakan agar berkasnya tetap kecil. Perintah `yeelight-re.exe gui` akan otomatis menjalankan `yeelight-re-gui.exe` yang ada di folder yang sama.
+> Tkinter is excluded from the `yeelight-re.exe` build to keep the file small. The
+> `yeelight-re.exe gui` command automatically launches `yeelight-re-gui.exe` from
+> the same directory.
 
 ---
 
 ### 2. Command Line (CLI)
 
-Semua perintah dapat dijalankan menggunakan executable `.\dist\yeelight-re.exe` atau lewat Python:
+All commands can be run with `\.\dist\yeelight-re.exe` or through Python:
 
 ```powershell
-# Jalankan dari source:
+# Run from source:
 python -m yeelight_re [command]
 
-# Atau install ke environment lokal:
+# Or install into the local environment:
 pip install -e .
 yeelight-re [command]
 ```
 
-#### A. Menemukan Lampu (termasuk saat IP berubah)
+#### A. Find a Bulb (including when its IP changes)
 
 ```powershell
-# Pencarian cepat via multicast SSDP (bisa gagal kalau router blokir multicast)
+# Quick multicast SSDP search (may fail if the router blocks multicast)
 yeelight-re discover
 
-# IP dinamis / SSDP tidak jawab: sapu subnet + kenali tiap lampu
+# Dynamic IP / SSDP unavailable: scan the subnet and identify each bulb
 yeelight-re scan
 # Output:
-#   Lampu Yeelight ditemukan: 1
-#     192.168.1.3:55443 | tanpa nama | nyala | 100%
-#     model color | power on | bright 100% | name (kosong)
-#   Pakai: yeelight-re status --ip 192.168.1.3
+#   Found 1 Yeelight bulb:
+#     192.168.1.3:55443 | unnamed | on | 100%
+#     model color | power on | bright 100% | name (empty)
+#   Usage: yeelight-re status --ip 192.168.1.3
 
-# Tentukan subnet sendiri (kalau jaringan bukan /24 standar)
+# Specify a subnet (if the network is not a standard /24)
 yeelight-re scan --subnet 192.168.1.0/24
 
-# Output JSON untuk skrip / integrasi
+# JSON output for scripts and integrations
 yeelight-re scan --json
 
-# SSDP + subnet scan sekaligus
+# SSDP plus subnet scan
 yeelight-re discover --scan --subnet 192.168.1.0/24
 ```
 
-`scan` memeriksa setiap host pada TCP 55443, lalu mengirim `get_prop` untuk
-memastikan host itu benar-benar lampu Yeelight (bukan perangkat lain yang
-kebetulan membuka port). Hasilnya: IP terbaru + nama + daya + kecerahan.
+`scan` checks every host on TCP 55443 and sends `get_prop` to verify that the
+host is actually a Yeelight bulb (rather than another device that happens to
+open the port). The result includes the latest IP, name, power state, and
+brightness.
 
-Tanpa `--subnet`, semua antarmuka jaringan PC dipindai (`/24` per antarmuka) —
-penting untuk laptop yang punya Wi-Fi, Ethernet, dan VPN sekaligus, karena
-rute default belum tentu jaringan tempat lampu berada. Jaringan CGNAT
-(`100.64.0.0/10`, dipakai Tailscale) dilewati. Subnet lebih besar dari `/20`
-ditolak agar pemindaian tetap cepat (biasanya 2–5 detik untuk beberapa `/24`).
+Without `--subnet`, every PC network interface is scanned (`/24` per interface).
+This matters for laptops with Wi-Fi, Ethernet, and VPN, because the default
+route is not necessarily on the network where the bulb is located. CGNAT networks
+(`100.64.0.0/10`, used by Tailscale) are skipped. Subnets larger than `/20` are
+rejected to keep the scan fast (normally 2–5 seconds for several `/24` networks).
 
-#### B. Diagnosa Kondisi Jaringan & Lampu
+#### B. Diagnose the Network and Bulb
 ```powershell
 yeelight-re doctor --ip 192.168.1.8
 ```
 
-#### C. Kontrol Dasar
+#### C. Basic Control
 ```powershell
-# Cek status
+# Check status
 yeelight-re status --ip 192.168.1.8
 
 # Power
@@ -251,75 +257,78 @@ yeelight-re on --ip 192.168.1.8
 yeelight-re off --ip 192.168.1.8
 yeelight-re toggle --ip 192.168.1.8
 
-# Kecerahan (1-100%)
+# Brightness (1–100%)
 yeelight-re bright 60 --ip 192.168.1.8
 
-# Warna RGB (#HEX, r,g,b, atau desimal)
+# RGB color (#HEX, r,g,b, or decimal)
 yeelight-re color "#ff6600" --ip 192.168.1.8
 yeelight-re color "0,200,255" --bright 80 --ip 192.168.1.8
 
-# Suhu Warna Putih (1700 K - 6500 K)
+# White color temperature (1700 K–6500 K)
 yeelight-re ct 3200 --ip 192.168.1.8
 
-# Hue & Saturation (HSV)
+# Hue and saturation (HSV)
 yeelight-re hsv 200 80 --ip 192.168.1.8
 ```
 
-#### D. Preset Scene & Animasi (Flow)
+#### D. Scene Presets and Flow Animations
 ```powershell
-# Lihat daftar preset
+# Show preset lists
 yeelight-re scene --list
 yeelight-re flow --list
 
-# Terapkan scene
+# Apply a scene
 yeelight-re scene movie --ip 192.168.1.8
 
-# Jalankan animasi flow
+# Run a flow animation
 yeelight-re flow party --ip 192.168.1.8
 yeelight-re flow candle --ip 192.168.1.8
 ```
 
 ---
 
-### 3. Pairing Lampu Baru / Ter-reset (Tanpa App HP)
+### 3. Pairing a New or Reset Bulb (No Phone App)
 
-Jika saklar lampu dimatikan-nyalakan 5 kali berturut-turut, lampu akan ter-reset ke setelan pabrik dan memancarkan hotspot Wi-Fi sendiri (misalnya `yeelink-light-color2_miapXXXX`).
+If the bulb switch is turned off and on five times in succession, the bulb resets
+to factory settings and broadcasts its own Wi-Fi hotspot (for example,
+`yeelink-light-color2_miapXXXX`).
 
-**Anda tidak perlu menginstal aplikasi resmi Yeelight / Mi Home di HP!**
+**You do not need to install the official Yeelight or Mi Home app!**
 
-1. Sambungkan Wi-Fi laptop/PC Anda ke hotspot lampu tersebut (`yeelink-light-...`).
-2. Jalankan salah satu cara di bawah:
+1. Connect your laptop or PC Wi-Fi to the bulb's hotspot (`yeelink-light-...`).
+2. Use one of the methods below:
 
-**Lewat GUI:**
-- Buka `yeelight-re-gui.exe`.
-- Klik tombol **`Pairing Wi-Fi (Reset)`**.
-- Masukkan nama Wi-Fi rumah (2.4 GHz) dan password-nya.
+**Through the GUI:**
+- Open `yeelight-re-gui.exe`.
+- Click **`Wi-Fi Pairing (Reset)`**.
+- Enter your home Wi-Fi name (2.4 GHz) and password.
 
-**Lewat CLI:**
+**Through the CLI:**
 ```powershell
-yeelight-re wifi-setup --ssid "NamaWiFiRumah" --password "PasswordWiFi"
+yeelight-re wifi-setup --ssid "HomeWiFiName" --password "WiFiPassword"
 ```
 
-3. Lampu otomatis menerima konfigurasi, mengaktifkan fitur LAN Control, mematikan hotspotnya, dan bergabung ke router Wi-Fi rumah Anda.
-4. Sambungkan kembali laptop Anda ke Wi-Fi rumah, lalu jalankan `yeelight-re scan`.
+3. The bulb receives the configuration, enables LAN Control, shuts down its hotspot,
+   and joins your home Wi-Fi router.
+4. Reconnect the laptop to the home Wi-Fi, then run `yeelight-re scan`.
 
 ---
 
-### 4. Dashboard Web Lokal
+### 4. Local Web Dashboard
 
-Buka kontrol lampu berbasis browser yang ringan tanpa internet:
+Open the lightweight browser-based bulb control panel with no internet access:
 
 ```powershell
 yeelight-re web --ip 192.168.1.8 --open
 ```
 
-Akses melalui browser di `http://127.0.0.1:8765/`.
+Access it in a browser at `http://127.0.0.1:8765/`.
 
 ---
 
 ### 5. Interactive REPL
 
-Untuk sesi kontrol cepat interaktif:
+For an interactive quick-control session:
 
 ```powershell
 yeelight-re repl --ip 192.168.1.8
@@ -335,17 +344,17 @@ yeelight> quit
 
 ---
 
-## Penggunaan sebagai Library Python
+## Using it as a Python Library
 
-Pustaka ini dapat diintegrasikan langsung ke dalam skrip Python atau automasi Anda sendiri:
+The library can be integrated directly into your Python scripts or automation:
 
 ```python
 from yeelight_re import YeelightClient, discover
 
-# Temukan perangkat pertama di LAN
+# Find the first device on the LAN
 devices = discover()
 if not devices:
-    raise SystemExit("Lampu tidak ditemukan!")
+    raise SystemExit("Bulb not found!")
 
 bulb_ip = devices[0].ip
 
@@ -356,39 +365,40 @@ with YeelightClient(bulb_ip) as bulb:
     bulb.set_rgb(0x00FF99)
 ```
 
-Contoh lebih lengkap tersedia di [examples/control.py](examples/control.py).
+A complete example is available in [examples/control.py](examples/control.py).
 
-**Mencari lampu saat IP-nya berubah (scan subnet):**
+**Finding the bulb when its IP changes (subnet scan):**
 
 ```python
 from yeelight_re import YeelightClient, scan_lan
 
-for hit in scan_lan():            # default: semua NIC lokal, /24 masing-masing
+for hit in scan_lan():            # default: all local NICs, /24 each
     if hit.is_bulb:
-        print(hit.ip, hit.name or "(tanpa nama)", hit.power, f"{hit.bright}%")
+        print(hit.ip, hit.name or "(unnamed)", hit.power, f"{hit.bright}%")
         with YeelightClient(hit.ip) as bulb:
             bulb.set_power(True)
 
-# Subnet tertentu + hanya IP-nya:
+# Specific subnet, returning only the IPs:
 bulbs = [hit.ip for hit in scan_lan("192.168.1.0/24") if hit.is_bulb]
 ```
 
-`scan_lan()` mengembalikan `BulbHit` (`ip`, `port`, `name`, `model`, `power`,
-`bright`, `status`, `is_bulb`). Host yang membuka port tapi bukan Yeelight tetap
-dikembalikan dengan `is_bulb=False`, berguna saat mendiagnosa firewall.
+`scan_lan()` returns `BulbHit` (`ip`, `port`, `name`, `model`, `power`,
+`bright`, `status`, `is_bulb`). Hosts that open the port but are not Yeelight
+bulbs are still returned with `is_bulb=False`, which is useful for diagnosing
+firewall issues.
 
 ---
 
-## Emulator (Uji Tanpa Hardware)
+## Emulator (Test Without Hardware)
 
-Anda dapat menguji seluruh fungsi tanpa memiliki lampu fisik:
+You can test all features without a physical bulb:
 
-**Jalankan Emulator di Terminal 1:**
+**Run the emulator in terminal 1:**
 ```powershell
 python -m yeelight_re.fake_bulb --port 55443 --ssdp --miio
 ```
 
-**Jalankan Perintah di Terminal 2:**
+**Run commands in terminal 2:**
 ```powershell
 yeelight-re status --ip 127.0.0.1
 yeelight-re color "#ff0055" --ip 127.0.0.1
@@ -399,71 +409,71 @@ yeelight-re gui --ip 127.0.0.1
 
 ## Troubleshooting
 
-| Gejala | Kemungkinan Penyebab | Solusi |
+| Symptom | Possible Cause | Solution |
 |---|---|---|
-| **IP lampu berubah / tidak bisa connect** | DHCP memberi alamat baru | Di GUI: klik **Pindai subnet** (atau cukup buka ulang GUI — pemindaian otomatis jalan kalau IP tersimpan mati). Di CLI: `yeelight-re scan`. Cara permanen: DHCP Reservation di router. |
-| `TCP 55443: connection refused` | Lampu dalam mode hotspot (AP) atau LAN Control belum ON | Jika lampu memancarkan Wi-Fi `_miap`, lakukan [Pairing Wi-Fi](#3-pairing-lampu-baru--ter-reset-tanpa-app-hp). Jika sudah terhubung router, jalankan `yeelight-re miio --ip IP --enable`. |
-| `timed out` saat koneksi | IP berubah karena DHCP atau beda subnet | Jalankan `yeelight-re scan` untuk menemukan IP terbaru lampu, atau atur *DHCP Reservation* di router. |
-| SSDP tidak menemukan lampu | Router memblokir multicast UDP | Gunakan pindai subnet: `yeelight-re scan --subnet 192.168.1.0/24` atau `yeelight-re discover --scan`. |
-| `scan` tidak menemukan apa pun | Lampu di subnet lain / LAN Control mati | Cek IP PC (`ipconfig`), lalu sesuaikan `--subnet`. `scan` hanya melihat host dengan TCP 55443 terbuka, jadi LAN Control harus aktif. |
-| Perintah ditolak / lampu tidak merespons | Batas koneksi maksimal tercapai | Firmware Yeelight membatasi maksimal 4 koneksi TCP aktif simultan. Tutup instance GUI atau skrip yang menggantung. |
-| SmartScreen memblokir `.exe` | Binary belum ditandatangani digital | Klik **More info** → **Run anyway**. Source code lengkap tersedia di repositori ini untuk diverifikasi. |
+| **Bulb IP changes / cannot connect** | DHCP assigned a new address | In the GUI: click **Scan subnet** (or simply reopen the GUI — automatic scanning runs if the saved IP is unresponsive). In the CLI: `yeelight-re scan`. Permanent solution: DHCP Reservation in the router. |
+| `TCP 55443: connection refused` | Bulb in hotspot (AP) mode or LAN Control not ON | If the bulb is broadcasting Wi-Fi `_miap`, perform [Wi-Fi Pairing](#3-pairing-a-new-or-reset-bulb-no-phone-app). If already connected to the router, run `yeelight-re miio --ip IP --enable`. |
+| `timed out` during connection | IP changed due to DHCP or different subnet | Run `yeelight-re scan` to find the bulb's latest IP, or set *DHCP Reservation* in the router. |
+| SSDP not finding the bulb | Router blocking multicast UDP | Use subnet scan: `yeelight-re scan --subnet 192.168.1.0/24` or `yeelight-re discover --scan`. |
+| `scan` not finding anything | Bulb on a different subnet / LAN Control off | Check the PC's IP (`ipconfig`), then adjust `--subnet`. `scan` only sees hosts with TCP 55443 open, so LAN Control must be active. |
+| Command rejected / bulb unresponsive | Maximum connection limit reached | Yeelight firmware limits to 4 active TCP connections. Close hanging GUI instances or scripts. |
+| SmartScreen blocking `.exe` | Binary not digitally signed | Click **More info** → **Run anyway**. Full source code is available in this repository for verification. |
 
-Detail arsitektur dan penanganan lebih mendalam tersedia di:
-- [docs/TANPA-LOGIN.md](docs/TANPA-LOGIN.md) — Panduan bypass akun dan skenario pembebasan cloud.
-- [docs/PROTOCOL.md](docs/PROTOCOL.md) — Rincian spesifikasi protokol LAN Yeelight & miIO.
-- [docs/HARDWARE.md](docs/HARDWARE.md) — Panduan teardown, pinout UART, dump, dan firmware pihak ketiga.
+Detailed architectural information and deeper troubleshooting are available in:
+- [docs/TANPA-LOGIN.md](docs/TANPA-LOGIN.md) — Guide to bypassing account requirements and cloud liberation scenarios.
+- [docs/PROTOCOL.md](docs/PROTOCOL.md) — Detailed specifications of the Yeelight LAN & miIO protocols.
+- [docs/HARDWARE.md](docs/HARDWARE.md) — Teardown, UART, and third-party firmware guidance.
 
 ---
 
-## Struktur Repositori
+## Repository Structure
 
 ```text
 yeelight-re/
-├── yeelight_re/             # Pustaka utama
-│   ├── protocol.py          # Definisi protokol LAN & parser JSON-RPC
-│   ├── client.py            # Client koneksi persistent TCP & music mode
+├── yeelight_re/             # Core library
+│   ├── protocol.py          # LAN protocol definitions & JSON-RPC parser
+│   ├── client.py            # Persistent TCP connection client & music mode
 │   ├── discovery.py         # SSDP discovery, port probe & subnet scanner (scan_lan)
-│   ├── miio.py              # Protokol miIO (handshake, unlock, & wifi-setup)
-│   ├── _aes.py              # Implementasi AES-128 murni Python (zero-dependency)
-│   ├── fake_bulb.py         # Emulator lampu in-process
-│   ├── presets.py           # Preset scene & animasi flow
-│   ├── cli.py               # Antarmuka Command Line & REPL
-│   ├── web.py               # Dashboard web lokal
-│   └── gui.py               # Aplikasi Desktop GUI (Tkinter murni)
-├── tests/                   # 47 skenario pengujian unit & integrasi
-├── docs/                    # Dokumentasi riset mendalam
-│   ├── PROTOCOL.md          # Spesifikasi teknis protokol
-│   ├── TANPA-LOGIN.md       # Analisis bebas akun & cloud
-│   └── HARDWARE.md          # Teardown, UART, & modifikasi hardware
-├── packaging/               # Asset PyInstaller, icon, dan launcher
-├── ios/                     # Aplikasi iPhone (SwiftUI) — lihat ios/README.md
-│   ├── project.yml          # Definisi proyek XcodeGen
-│   ├── build.sh             # Build unsigned + kemas IPA
-│   └── YeelightApp/         # Source Swift (Core, Store, Views)
-├── dist/                    # Executable siap pakai (.exe & .zip) + IPA hasil build
-└── build_exe.ps1            # Skrip otomatisasi build Windows
+│   ├── miio.py              # miIO protocol (handshake, unlock, & wifi-setup)
+│   ├── _aes.py              # Pure Python AES-128 implementation (zero-dependency)
+│   ├── fake_bulb.py         # In-process bulb emulator
+│   ├── presets.py           # Scene presets & flow animations
+│   ├── cli.py               # Command Line interface & REPL
+│   ├── web.py               # Local web dashboard
+│   └── gui.py               # Desktop GUI application (pure Tkinter)
+├── tests/                   # 47 unit & integration test scenarios
+├── docs/                    # In-depth research documentation
+│   ├── PROTOCOL.md          # Technical protocol specification
+│   ├── TANPA-LOGIN.md       # Account-free and cloud analysis
+│   └── HARDWARE.md          # Teardown, UART, and hardware modifications
+├── packaging/               # PyInstaller assets, icon, and launcher
+├── ios/                     # iPhone application (SwiftUI) — see ios/README.md
+│   ├── project.yml          # XcodeGen project definition
+│   ├── build.sh             # Build unsigned package and IPA
+│   └── YeelightApp/         # Swift source (Core, Store, Views)
+├── dist/                    # Ready-to-use executables (.exe & .zip) and IPA build
+└── build_exe.ps1            # Automated Windows build script
 ```
 
 ---
 
-## Build Sendiri (PyInstaller)
+## Build from Source (PyInstaller)
 
-Jika ingin mem-build ulang berkas `.exe` dari source:
+If you want to rebuild the `.exe` files from source:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build_exe.ps1
 ```
 
-Skrip ini akan secara otomatis:
-1. Mempersiapkan virtual environment di `%TEMP%`.
-2. Menghasilkan ikon aplikasi (`tools/make_icon.py`).
-3. Mengompilasi `yeelight-re.exe` (CLI) dan `yeelight-re-gui.exe` (GUI).
-4. Mengemas seluruh berkas ke dalam zip siap pakai di folder `dist\`.
+The script automatically:
+1. Prepares a virtual environment in `%TEMP%`.
+2. Generates the application icon (`tools/make_icon.py`).
+3. Compiles `yeelight-re.exe` (CLI) and `yeelight-re-gui.exe` (GUI).
+4. Packages everything into a ready-to-use ZIP file in the `dist\` directory.
 
 ---
 
-## Lisensi & Disclaimer
+## License and Disclaimer
 
-- Berlisensi **MIT**.
-- Proyek ini adalah proyek independen dan tidak berafiliasi dengan Yeelight atau Xiaomi. Reverse engineering dilakukan semata-mata untuk interoperabilitas dan kontrol perangkat pribadi secara lokal.
+- Licensed under **MIT**.
+- This is an independent project and is not affiliated with Yeelight or Xiaomi. Reverse engineering is performed solely for interoperability and local control of personal devices.
