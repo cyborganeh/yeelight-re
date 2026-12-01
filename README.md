@@ -1,4 +1,4 @@
-# yeelight-re
+# Yeelight-re
 
 A 100% local, fully offline reverse-engineering and control toolkit for the **Yeelight Smart LED Bulb (Color) Generation 2 — model `YLDP06YL`** (known in the smart-home ecosystem as `color2`).
 
