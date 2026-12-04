@@ -22,7 +22,9 @@ atau AltStore memakai Apple ID biasa (tidak perlu akun developer berbayar).
 | Daya, kecerahan, warna (picker + 10 swatch), HSV, suhu warna 1700–6500 K | ✅ |
 | 9 preset scene | ✅ |
 | 5 preset flow animasi + stop | ✅ |
-| Timer mati otomatis | ✅ |
+| Timer mati otomatis (5/15/30/60 + batal) | ✅ |
+| **Jadwal/alarm harian**: nyala atau padam pada jam tertentu, pilih hari, fade-in | ✅ |
+| Notifikasi lokal saat jadwal jatuh tempo (walau app ditutup) | ✅ |
 | Ganti nama lampu | ✅ |
 | Raw JSON-RPC untuk reverse engineering | ✅ |
 | miIO: cek handshake + buka LAN Control (`set_ps cfg_lan_ctrl=1`) | ✅ |
@@ -45,16 +47,16 @@ atau AltStore memakai Apple ID biasa (tidak perlu akun developer berbayar).
 ## Unduh IPA siap pakai
 
 Kalau tidak ingin memasang Xcode, IPA hasil build otomatis sudah tersedia di
-halaman [**Releases**](https://github.com/cyborganeh/yeelight-re/releases/tag/v0.4.0)
-repo ini. Unduh `yeelight-ios-0.1.0.ipa` (501.390 byte) lalu langsung ke bagian
+halaman [**Releases**](https://github.com/cyborganeh/yeelight-re/releases) repo
+ini. Unduh `yeelight-ios-0.2.0.ipa` (590.932 byte) lalu langsung ke bagian
 [sideload](#memasang-di-iphone-sideload).
 
 ```
-sha256  dbddbfe8cbdd6815362a917ed64145574aff0a4e49671329fed3d85a5aa13f4c
+sha256  2c06c03d7159c9789bde717a69ea4442c1454fc71f1cb3af1b34a353976b5088
 ```
 
-Cek di Mac/Linux dengan `shasum -a 256 yeelight-ios-0.1.0.ipa`, di Windows
-dengan `Get-FileHash .\yeelight-ios-0.1.0.ipa -Algorithm SHA256`.
+Cek di Mac/Linux dengan `shasum -a 256 yeelight-ios-0.2.0.ipa`, di Windows
+dengan `Get-FileHash .\yeelight-ios-0.2.0.ipa -Algorithm SHA256`.
 
 ---
 
@@ -78,7 +80,7 @@ Skrip akan:
 Keluaran:
 
 ```
-yeelight-re/dist/yeelight-ios-0.1.0.ipa
+yeelight-re/dist/yeelight-ios-0.2.0.ipa
 ```
 
 ### Tanpa Mac (GitHub Actions)
@@ -115,7 +117,7 @@ dan Run ke iPhone. Cara ini juga menghasilkan app 7 hari (gratis) atau 1 tahun
 
 1. Unduh <https://sideloadly.io>, pasang di Mac/PC.
 2. Sambungkan iPhone dengan kabel, percayai komputer.
-3. Seret `yeelight-ios-0.1.0.ipa` ke jendela Sideloadly.
+3. Seret `yeelight-ios-0.2.0.ipa` ke jendela Sideloadly.
 4. Isi **Apple ID** Anda (dipakai hanya untuk menandatangani app di perangkat).
 5. Klik **Start**. Masukkan password / kode 2FA bila diminta.
 6. Setelah selesai, buka app di iPhone. Kalau muncul "Untrusted Developer":
@@ -211,14 +213,17 @@ ios/
     │   ├── Discovery.swift     # enumerasi NIC, probe TCP, scan, identify
     │   ├── Miio.swift          # UDP 54321: handshake, set_ps, verifikasi
     │   ├── Crypto.swift        # MD5 + AES-128-CBC (CommonCrypto)
+    │   ├── Schedule.swift      # model jadwal, next-fire, perintah
+    │   ├── AlarmNotifications.swift # notifikasi lokal mingguan
     │   ├── BulbError.swift     # error + BulbHit
     │   └── Theme.swift         # palet & komponen tampilan
     ├── Store/
-    │   └── AppStore.swift      # state aplikasi, scan, polling, perintah
+    │   └── AppStore.swift      # state aplikasi, scan, polling, perintah, jadwal
     └── Views/
         ├── RootView.swift      # header + kartu koneksi + tab
         ├── ControlView.swift   # daya, kecerahan, warna, CT
         ├── EffectsView.swift   # scene, flow, timer
+        ├── ScheduleView.swift  # form jadwal + daftar + notifikasi
         ├── DiagnosticsView.swift # miIO + log
         └── InfoView.swift      # info perangkat, rename, raw
 ```
@@ -236,5 +241,11 @@ ios/
   koneksi simultan.
 - **Quota 60 perintah/menit** dihormati: slider mengirim perintah saat jari
   dilepas, bukan setiap piksel.
-- Semua data sensitif (IP, port, subnet, token miIO) disimpan di `UserDefaults`
-  perangkat. Tidak ada telemetri.
+- **Jadwal dijalankan oleh app, bukan firmware.** Firmware `color2` hanya
+  menerima cron hitung mundur mati (`cron_add` tipe 0); `cron_add` tipe 1
+  (jadwal nyala) ditolak dengan `-5001 invalid params`. Karena itu app memeriksa
+  jadwal tiap 20 detik selama aktif, dan notifikasi lokal menjaga Anda tetap
+  diingatkan saat app ditangguhkan iOS. Timer hitung mundur tetap berjalan di
+  firmware walau app ditutup.
+- Semua data sensitif (IP, port, subnet, token miIO, jadwal) disimpan di
+  `UserDefaults` perangkat. Tidak ada telemetri.

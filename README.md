@@ -36,13 +36,15 @@ This tool never logs in to a Yeelight, Mi Home, or any other cloud account. All 
 Download the latest Windows desktop GUI and CLI builds from the
 [**GitHub Releases page**](https://github.com/cyborganeh/yeelight-re/releases).
 
-Portable, ready-to-use builds are also available in the `dist\` directory:
+Direct download links (always the newest release):
 
 | File | Description |
 |---|---|
-| [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe) | **Desktop GUI application** (double-click, modern dark theme, no console) |
-| [`dist\yeelight-re.exe`](dist/yeelight-re.exe) | Single-file **CLI tool** (approximately 6.5 MB, runs directly in CMD/PowerShell) |
-| [`dist\yeelight-re-0.3.0-win64.zip`](dist/yeelight-re-0.3.0-win64.zip) | Complete ZIP package containing the GUI, CLI, and usage instructions |
+| [`yeelight-re-gui.exe`](https://github.com/cyborganeh/yeelight-re/releases/latest/download/yeelight-re-gui.exe) | **Desktop GUI application** (double-click, modern dark theme, no console) |
+| [`yeelight-re.exe`](https://github.com/cyborganeh/yeelight-re/releases/latest/download/yeelight-re.exe) | Single-file **CLI tool** (approximately 6.5 MB, runs directly in CMD/PowerShell) |
+| [`yeelight-re-0.5.0-win64.zip`](https://github.com/cyborganeh/yeelight-re/releases/latest/download/yeelight-re-0.5.0-win64.zip) | Complete ZIP package containing the GUI, CLI, and usage instructions |
+
+After cloning, `build_exe.ps1` produces the same files in the local `dist\` directory.
 
 These executables do not require Python installation, an account, or an internet connection.
 
@@ -60,7 +62,7 @@ was ported directly to Swift without third-party dependencies.
 | Aspect | Description |
 |---|---|
 | Minimum iOS | 16.0 |
-| Features | Power/color/CT control, 9 scenes, 5 flows, timer, rename, raw commands, **TCP 55443 subnet scan**, miIO LAN control |
+| Features | Power/color/CT control, 9 scenes, 5 flows, **daily schedule/alarm**, timer, rename, raw commands, **TCP 55443 subnet scan**, miIO LAN control |
 | Not included | Login, cloud, telemetry, ads, subscriptions |
 | Distribution | **Unsigned IPA** signed manually with a free Apple ID through Sideloadly or AltStore |
 
@@ -68,7 +70,7 @@ was ported directly to Swift without third-party dependencies.
 
 The automatically built IPA is available on this repository's
 [**Releases**](https://github.com/cyborganeh/yeelight-re/releases) page
-(asset `yeelight-ios-0.1.0.ipa`). A Mac is not required; Sideloadly or AltStore
+(asset `yeelight-ios-0.2.0.ipa`). A Mac is not required; Sideloadly or AltStore
 is sufficient.
 
 ### Build on macOS
@@ -78,7 +80,7 @@ cd yeelight-re/ios
 bash build.sh
 ```
 
-Result: `dist/yeelight-ios-0.1.0.ipa`, which can then be installed with Sideloadly or
+Result: `dist/yeelight-ios-0.2.0.ipa`, which can then be installed with Sideloadly or
 AltStore. A free Apple ID is sufficient; a paid developer account is not required.
 
 > [!IMPORTANT]
@@ -98,8 +100,9 @@ Full details, including permission troubleshooting and AltStore alternatives, ar
 
 | Area | Status | Description |
 |---|:---:|---|
-| **Desktop GUI** | ✅ Works | 4 tabs: Control, Effects, miIO & Diagnostics, and Info & Raw (power, color, CT, scenes, flow, music, timer, raw commands) |
-| **Automatic-Off Timer** | ✅ Works | `set_scene ["auto_delay_off", bright, minutes]` from the GUI (Effects tab) or as a raw command |
+| **Desktop GUI** | ✅ Works | 5 tabs: Control, Effects, Schedule, miIO & Diagnostics, and Info & Raw (power, color, CT, scenes, flow, music, timers, alarms, raw commands) |
+| **Automatic-Off Timer** | ✅ Works | `set_scene ["auto_delay_off", bright, minutes]` from the GUI (Effects tab) or as a raw command; quick 5/15/30/60 buttons, live countdown, and cancel via `cron_del 0` |
+| **Daily Schedule / Alarm** | ✅ Works | Turn the bulb on (brightness, color temperature, fade-in) or off at a chosen time, repeat on any set of weekdays; stored in `%APPDATA%\yeelight-re\schedules.json` |
 | **SSDP Discovery** | ✅ Works | UDP 1982 multicast detection (fast, but may be blocked by routers) |
 | **Subnet Scan (Dynamic IP)** | ✅ Works | Scans TCP 55443 across the subnet, then identifies each bulb (name/model/power/brightness); the GUI automatically uses this if the saved IP stops responding |
 | **Persistent Local Control** | ✅ Works | JSON-RPC over TCP 55443 with asynchronous event handling |
@@ -108,7 +111,7 @@ Full details, including permission troubleshooting and AltStore alternatives, ar
 | **Unlock LAN Control (miIO)** | ✅ Works | Opens TCP 55443 with `set_ps cfg_lan_ctrl=1` without the official app |
 | **Local Web Dashboard** | ✅ Works | Standalone browser dashboard at `http://127.0.0.1:8765/` |
 | **In-Process Bulb Emulator** | ✅ Works | Simulates a complete bulb for development without physical hardware |
-| **Unit and Integration Tests** | ✅ Passing | 47 test scenarios covering AES, protocol, client, discovery (including scanning), miIO, and CLI |
+| **Unit and Integration Tests** | ✅ Passing | 70 test scenarios covering AES, protocol, client, discovery (including scanning), miIO, CLI, and schedules |
 
 ---
 
@@ -116,7 +119,7 @@ Full details, including permission troubleshooting and AltStore alternatives, ar
 
 ### 1. Desktop GUI (Easiest)
 
-Double-click [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe).
+Double-click `yeelight-re-gui.exe` (from the ZIP or the Releases page).
 
 ![yeelight-re GUI](docs/gui.png)
 
@@ -131,11 +134,12 @@ Double-click [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe).
 | Subnet [192.168.1.0/24]  leave blank = all local networks              |
 |                            IP changed? click Scan subnet                |
 +------------------------------------------------------------------------+
-| [ Control ] [ Effects ] [ miIO & Diagnostics ] [ Info & Raw ]           |
+| [ Control ] [ Effects ] [ Schedule ] [ miIO & Diagnostics ] [ Info & Raw ] |
 |                                                                         |
 |  Control          power, brightness 1–100%, color picker, swatches,     |
 |                   CT slider, live HSV/status                           |
 |  Effects          9 scenes, flow animations, music mode, off timer      |
+|  Schedule         daily alarms: on/off, weekdays, brightness/CT/fade    |
 |  miIO & Diagnostics miIO handshake, LAN Control unlock, full diagnostics|
 |  Info & Raw       IP/model/firmware/name, rename, raw command           |
 +------------------------------------------------------------------------+
@@ -148,14 +152,16 @@ Double-click [`dist\yeelight-re-gui.exe`](dist/yeelight-re-gui.exe).
 | Tab | Features |
 |---|---|
 | **Control** | Power button, brightness slider, color picker, 10 color swatches, CT slider (1700–6500 K), hue/saturation sliders |
-| **Effects** | 9 scene presets (Reading, Relax, Night, Focus, Movie, Sunset, Forest, Ocean, Candlelight), flow animations with loop count, music mode demos (rainbow/pulse/white), automatic-off timer |
+| **Effects** | 9 scene presets (Reading, Relax, Night, Focus, Movie, Sunset, Forest, Ocean, Candlelight), flow animations with loop count, music mode demos (rainbow/pulse/white), automatic-off timer with quick presets and cancel |
+| **Schedule** | Daily alarms: turn on (brightness, color temperature, fade-in) or off at a chosen time on selected weekdays; enable/disable, delete, run now, and next-run preview |
 | **miIO & Diagnostics** | miIO handshake check, LAN Control unlock, complete network diagnostics, manual token field |
 | **Info & Raw** | Device details from SSDP and the LAN API, rename the bulb, send raw JSON-RPC commands for reverse engineering |
 
 1. Click **Find bulb** to detect the bulb IP automatically, or enter it manually.
 2. Click **Connect**.
 3. If LAN control is still locked, the GUI detects this and offers **unlock through miIO**. After success, it reconnects automatically.
-4. The last IP, port, and subnet settings are saved in `%APPDATA%\yeelight-re\gui.json`.
+4. The last IP, port, and subnet settings are saved in `%APPDATA%\yeelight-re\gui.json`;
+   schedules live in `%APPDATA%\yeelight-re\schedules.json`.
 
 #### Bulb IP changing (DHCP)? Use **Scan subnet**
 
@@ -180,6 +186,25 @@ and brightness).
 > in the router so its IP does not change. Scanning remains useful when changing
 > networks or resetting the router.
 
+#### Daily alarms (Schedule tab)
+
+The **Schedule** tab turns the bulb into a wake-up light: pick a time, choose
+**Turn on** (brightness, color temperature, fade duration) or **Turn off**, tick
+the weekdays, and click **Add schedule**. Every row shows the next run, and can
+be disabled, run immediately, or deleted.
+
+- **Fade-in** uses the bulb's `smooth` transitions (`set_power`, `set_bright`,
+  `set_ct_abx`), so the light ramps up instead of snapping on.
+- The scheduler ticks every 10 seconds and fires a schedule within a 2-minute
+  grace window, so a slightly late tick still works.
+- The bulb firmware only supports a **countdown-off** cron (`cron_add` type 0).
+  A scheduled *turn-on* is therefore executed by the app: the GUI must be
+  running (it may be minimized) and the PC must be awake at that time.
+- Schedules are stored in `%APPDATA%\yeelight-re\schedules.json`, so they
+  survive restarts and are shared by every GUI session.
+- If the app was closed at the exact minute, the alarm is skipped rather than
+  fired hours late. Use **Run** on the row to trigger it manually.
+
 The GUI can also be opened from the CLI:
 
 ```powershell
@@ -196,7 +221,7 @@ python -m yeelight_re.gui --ip 192.168.1.8
 
 ### 2. Command Line (CLI)
 
-All commands can be run with `\.\dist\yeelight-re.exe` or through Python:
+All commands can be run with `.\dist\yeelight-re.exe` or through Python:
 
 ```powershell
 # Run from source:
@@ -438,10 +463,11 @@ yeelight-re/
 │   ├── _aes.py              # Pure Python AES-128 implementation (zero-dependency)
 │   ├── fake_bulb.py         # In-process bulb emulator
 │   ├── presets.py           # Scene presets & flow animations
+│   ├── schedule.py          # Daily schedule/alarm model, engine & JSON store
 │   ├── cli.py               # Command Line interface & REPL
 │   ├── web.py               # Local web dashboard
 │   └── gui.py               # Desktop GUI application (pure Tkinter)
-├── tests/                   # 47 unit & integration test scenarios
+├── tests/                   # 70 unit & integration test scenarios
 ├── docs/                    # In-depth research documentation
 │   ├── PROTOCOL.md          # Technical protocol specification
 │   ├── TANPA-LOGIN.md       # Account-free and cloud analysis
