@@ -72,7 +72,7 @@ struct EffectsView: View {
             .disabled(!store.isConnected)
             .opacity(store.isConnected ? 1 : 0.5)
 
-            Card("Timer mati otomatis", subtitle: "set_scene auto_delay_off") {
+            Card("Timer mati otomatis", subtitle: "set_scene auto_delay_off · firmware") {
                 HStack {
                     Text("\(timerMinutes) menit")
                         .font(.system(.title3, design: .rounded).weight(.semibold))
@@ -82,15 +82,40 @@ struct EffectsView: View {
                         .labelsHidden()
                 }
 
+                HStack(spacing: 6) {
+                    ForEach([5, 15, 30, 60], id: \.self) { minutes in
+                        Button("\(minutes) mnt") {
+                            timerMinutes = minutes
+                            store.setTimer(minutes: minutes)
+                        }
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(Theme.fg)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                        .background(Theme.panel2)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(Theme.border, lineWidth: 1)
+                        )
+                    }
+                }
+
                 Button("Pasang timer \(timerMinutes) menit") {
                     store.setTimer(minutes: timerMinutes)
                 }
                 .buttonStyle(PrimaryButtonStyle())
 
                 if store.state.delayOff > 0 {
-                    Text("Timer aktif: \(store.state.delayOff) menit tersisa")
-                        .font(.caption)
-                        .foregroundStyle(Theme.muted)
+                    HStack {
+                        Label("Timer aktif: \(store.state.delayOff) menit tersisa", systemImage: "timer")
+                            .font(.caption)
+                            .foregroundStyle(Theme.green)
+                        Spacer()
+                        Button("Batalkan") { store.cancelTimer() }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Theme.red)
+                    }
                 }
             }
             .disabled(!store.isConnected)

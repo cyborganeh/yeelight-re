@@ -2,7 +2,7 @@
 #
 #   dist\yeelight-re.exe       CLI  (console, onefile)
 #   dist\yeelight-re-gui.exe   GUI  (windowed, onefile)
-#   dist\yeelight-re-0.3.0-win64.zip
+#   dist\yeelight-re-0.5.0-win64.zip
 #
 #   powershell -ExecutionPolicy Bypass -File build_exe.ps1
 #
@@ -13,7 +13,7 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
-$version = "0.3.0"
+$version = "0.5.0"
 $venv = Join-Path $env:TEMP "yeelight-re-pyi"
 $python = Join-Path $venv "Scripts\python.exe"
 

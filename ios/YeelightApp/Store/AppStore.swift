@@ -51,17 +51,28 @@ final class AppStore: ObservableObject {
     }
     @Published var miioReport = ""
 
+    @Published private(set) var schedules: [Schedule] = []
+    @Published var alarmNotifications: Bool {
+        didSet {
+            defaults.set(alarmNotifications, forKey: Keys.alarmNotifications)
+            AlarmNotifications.reschedule(schedules, enabled: alarmNotifications)
+        }
+    }
+
     // MARK: - Internal
 
     private let defaults = UserDefaults.standard
     private var client: BulbClient?
     private var pollTask: Task<Void, Never>?
+    private var scheduleTask: Task<Void, Never>?
 
     private enum Keys {
         static let ip = "yeelight.ip"
         static let port = "yeelight.port"
         static let subnet = "yeelight.subnet"
         static let token = "yeelight.miioToken"
+        static let schedules = "yeelight.schedules"
+        static let alarmNotifications = "yeelight.alarmNotifications"
     }
 
     init() {
@@ -69,7 +80,14 @@ final class AppStore: ObservableObject {
         portText = defaults.string(forKey: Keys.port) ?? String(Proto.controlPort)
         subnet = defaults.string(forKey: Keys.subnet) ?? ""
         miioToken = defaults.string(forKey: Keys.token) ?? ""
+        alarmNotifications = defaults.bool(forKey: Keys.alarmNotifications)
+        if let data = defaults.data(forKey: Keys.schedules),
+           let decoded = try? JSONDecoder().decode([Schedule].self, from: data) {
+            schedules = decoded
+        }
         addLog("Siap. Isi IP lampu atau pindai jaringan.", .info)
+        startScheduleLoop()
+        AlarmNotifications.reschedule(schedules, enabled: alarmNotifications)
     }
 
     // MARK: - Turunan untuk UI
@@ -357,6 +375,10 @@ final class AppStore: ObservableObject {
         perform("Timer \(minutes) menit") { try await $0.setTimer(minutes: minutes) }
     }
 
+    func cancelTimer() {
+        perform("Batalkan timer") { try await $0.cancelTimer() }
+    }
+
     func rename(_ name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -467,5 +489,153 @@ final class AppStore: ObservableObject {
             addLog("Unlock gagal: \(message)", .error)
         }
         miioBusy = false
+    }
+
+    // MARK: - Jadwal
+
+    func addSchedule(
+        hour: Int,
+        minute: Int,
+        action: Schedule.Action,
+        weekdays: Set<Int>,
+        brightness: Int,
+        ct: Int,
+        fadeSeconds: Double,
+        label: String
+    ) {
+        let item = Schedule(
+            hour: hour,
+            minute: minute,
+            action: action,
+            weekdays: weekdays,
+            brightness: brightness,
+            ct: ct,
+            fadeMs: Int((fadeSeconds * 1000).rounded()),
+            label: label
+        )
+        schedules.append(item)
+        sortSchedules()
+        persistSchedules()
+        AlarmNotifications.reschedule(schedules, enabled: alarmNotifications)
+        addLog("Jadwal ditambah: \(item.summary)", .ok)
+    }
+
+    func deleteSchedule(_ id: UUID) {
+        guard let item = schedules.first(where: { $0.id == id }) else { return }
+        schedules.removeAll { $0.id == id }
+        persistSchedules()
+        AlarmNotifications.reschedule(schedules, enabled: alarmNotifications)
+        addLog("Jadwal dihapus: \(item.clock)", .info)
+    }
+
+    func toggleSchedule(_ id: UUID) {
+        guard let index = schedules.firstIndex(where: { $0.id == id }) else { return }
+        schedules[index].enabled.toggle()
+        let item = schedules[index]
+        persistSchedules()
+        AlarmNotifications.reschedule(schedules, enabled: alarmNotifications)
+        addLog("Jadwal \(item.clock) \(item.enabled ? "diaktifkan" : "dinonaktifkan").", .info)
+    }
+
+    func setAlarmNotifications(_ enabled: Bool) async {
+        if enabled {
+            let granted = await AlarmNotifications.requestAuthorization()
+            guard granted else {
+                alarmNotifications = false
+                addLog(
+                    "Izin notifikasi ditolak. Aktifkan lewat Settings → Notifications → Yeelight.",
+                    .warn
+                )
+                return
+            }
+        }
+        alarmNotifications = enabled
+        AlarmNotifications.reschedule(schedules, enabled: enabled)
+        addLog(
+            enabled
+                ? "Notifikasi jadwal aktif (muncul walau app ditutup)."
+                : "Notifikasi jadwal dimatikan.",
+            .info
+        )
+    }
+
+    func runScheduleNow(_ item: Schedule) {
+        guard let active = client, isConnected else {
+            addLog("Belum terhubung ke lampu.", .warn)
+            return
+        }
+        addLog("Menjalankan jadwal manual: \(item.summary)", .info)
+        Task {
+            do {
+                for command in item.commands() {
+                    _ = try await active.send(command.method, command.params)
+                }
+                if let fresh = try? await active.status(), client === active {
+                    state = fresh
+                }
+                addLog("Jadwal \(item.clock) selesai dijalankan.", .ok)
+            } catch {
+                addLog("Jadwal \(item.clock) gagal: \(describe(error))", .error)
+            }
+        }
+    }
+
+    /// Dipanggil saat app kembali aktif: kejar jadwal yang jatuh tempo.
+    func appBecameActive() {
+        tickSchedules()
+        AlarmNotifications.reschedule(schedules, enabled: alarmNotifications)
+    }
+
+    func tickSchedules() {
+        guard isConnected, let active = client else { return }
+        let now = Date()
+        let due = schedules.filter { $0.isDue(at: now) }
+        guard !due.isEmpty else { return }
+        for item in due {
+            if let index = schedules.firstIndex(where: { $0.id == item.id }) {
+                schedules[index].lastRun = Schedule.dayKey(now)
+            }
+            fire(item, on: active)
+        }
+        persistSchedules()
+    }
+
+    private func fire(_ item: Schedule, on active: BulbClient) {
+        addLog("Jadwal terpicu: \(item.summary)", .ok)
+        Task {
+            do {
+                for command in item.commands() {
+                    _ = try await active.send(command.method, command.params)
+                }
+                if let fresh = try? await active.status(), client === active {
+                    state = fresh
+                }
+                addLog("Jadwal \(item.clock) selesai dijalankan.", .ok)
+            } catch {
+                addLog("Jadwal \(item.clock) gagal: \(describe(error))", .error)
+            }
+        }
+    }
+
+    private func sortSchedules() {
+        schedules.sort { lhs, rhs in
+            (lhs.hour, lhs.minute) < (rhs.hour, rhs.minute)
+        }
+    }
+
+    private func persistSchedules() {
+        guard let data = try? JSONEncoder().encode(schedules) else { return }
+        defaults.set(data, forKey: Keys.schedules)
+    }
+
+    private func startScheduleLoop() {
+        scheduleTask?.cancel()
+        scheduleTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 20_000_000_000)
+                guard let self else { return }
+                self.tickSchedules()
+            }
+        }
     }
 }

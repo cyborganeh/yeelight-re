@@ -316,6 +316,11 @@ actor BulbClient {
         _ = try await send("set_scene", ["auto_delay_off", Proto.clamp(brightness, 1, 100), max(1, minutes)])
     }
 
+    /// Timer countdown-off adalah cron tipe 0 di firmware.
+    func cancelTimer() async throws {
+        _ = try await send("cron_del", [0])
+    }
+
     func raw(method: String, params: [Any]) async throws -> Any {
         try await send(method, params)
     }

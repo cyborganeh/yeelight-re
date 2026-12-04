@@ -26,8 +26,9 @@ from .protocol import (
     YeelightError,
     YeelightTimeout,
 )
+from .schedule import Schedule, ScheduleStore
 
-__version__ = "0.3.0"
+__version__ = "0.5.0"
 
 __all__ = [
     "BulbHit",
@@ -39,6 +40,8 @@ __all__ = [
     "MiioTokenError",
     "MusicMode",
     "ProtocolError",
+    "Schedule",
+    "ScheduleStore",
     "YeelightClient",
     "YeelightError",
     "YeelightTimeout",

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var tab = 0
 
     var body: some View {
@@ -15,8 +16,9 @@ struct RootView: View {
                 Picker("Bagian", selection: $tab) {
                     Text("Kontrol").tag(0)
                     Text("Efek").tag(1)
-                    Text("miIO").tag(2)
-                    Text("Info").tag(3)
+                    Text("Jadwal").tag(2)
+                    Text("miIO").tag(3)
+                    Text("Info").tag(4)
                 }
                 .pickerStyle(.segmented)
 
@@ -30,8 +32,10 @@ struct RootView: View {
                         case 1:
                             EffectsView()
                         case 2:
-                            DiagnosticsView()
+                            ScheduleView()
                         case 3:
+                            DiagnosticsView()
+                        case 4:
                             InfoView()
                         default:
                             ControlView()
@@ -46,6 +50,11 @@ struct RootView: View {
         }
         .task {
             await store.bootstrap()
+        }
+        .onChange(of: scenePhase) { phase in
+            if phase == .active {
+                store.appBecameActive()
+            }
         }
     }
 

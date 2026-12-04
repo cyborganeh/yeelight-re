@@ -8,6 +8,7 @@ The window is deliberately task-oriented:
 * connect (with an automatic miIO unlock attempt when TCP 55443 is closed),
 * control power, brightness, colour, HSV and colour temperature,
 * scenes, flows, music mode and a delay-off timer,
+* jadwal/alarm harian (nyala atau padam pada jam tertentu),
 * rename, raw commands, diagnostics and a live event log.
 """
 
@@ -22,6 +23,7 @@ import sys
 import threading
 import time
 import tkinter as tk
+from datetime import datetime
 from pathlib import Path
 from tkinter import colorchooser, messagebox, simpledialog, ttk
 from typing import Any, Callable
@@ -43,6 +45,15 @@ from .protocol import (
     YeelightError,
     clamp,
     rgb_to_hex,
+)
+from .schedule import (
+    ACTION_OFF,
+    ACTION_ON,
+    DAY_LABELS,
+    EVERY_DAY,
+    Schedule,
+    ScheduleStore,
+    parse_hhmm,
 )
 
 BG = "#0f131a"
@@ -81,6 +92,21 @@ SCENE_LABELS = {
     "candle": "Lilin",
 }
 
+MONTH_LABELS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Agu",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Des",
+)
+
 
 def _resource(name: str) -> Path:
     base = getattr(sys, "_MEIPASS", None)
@@ -92,6 +118,10 @@ def _resource(name: str) -> Path:
 def _config_path() -> Path:
     base = os.environ.get("APPDATA") or os.path.expanduser("~")
     return Path(base) / "yeelight-re" / "gui.json"
+
+
+def _schedules_path() -> Path:
+    return _config_path().with_name("schedules.json")
 
 
 class YeelightGui(tk.Tk):
@@ -119,10 +149,13 @@ class YeelightGui(tk.Tk):
         self._bright_job: str | None = None
         self._ct_job: str | None = None
         self._poll_job: str | None = None
+        self._schedule_job: str | None = None
+        self._timer_deadline: float | None = None
         self._music_thread: threading.Thread | None = None
         self._music_stop = threading.Event()
         self._closing = False
         self._controls: list[tk.Widget] = []
+        self.schedules = ScheduleStore(_schedules_path()).load()
 
         self.ip_var = tk.StringVar(value=ip or saved.get("ip", ""))
         self.port_var = tk.StringVar(value=str(port or saved.get("port", CONTROL_PORT)))
@@ -141,6 +174,18 @@ class YeelightGui(tk.Tk):
         self.music_mode_var = tk.StringVar(value="rainbow")
         self.music_seconds_var = tk.StringVar(value="15")
         self.timer_var = tk.StringVar(value="30")
+        self.timer_remaining_var = tk.StringVar(value="Timer tidak aktif.")
+        self.schedule_hour_var = tk.StringVar(value="06")
+        self.schedule_minute_var = tk.StringVar(value="30")
+        self.schedule_action_var = tk.StringVar(value="Nyalakan")
+        self.schedule_bright_var = tk.StringVar(value="60")
+        self.schedule_ct_var = tk.StringVar(value="4000")
+        self.schedule_fade_var = tk.StringVar(value="3")
+        self.schedule_label_var = tk.StringVar(value="")
+        self.schedule_hint_var = tk.StringVar(value="")
+        self.schedule_days_vars = {
+            day: tk.BooleanVar(value=True) for day in range(7)
+        }
         self.token_var = tk.StringVar(value="")
         self.raw_method_var = tk.StringVar(value="get_prop")
         self.raw_params_var = tk.StringVar(value='["power", "bright"]')
@@ -153,6 +198,7 @@ class YeelightGui(tk.Tk):
 
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(50, self._drain)
+        self.after(3000, self._schedule_tick)
         self.log("Siap. Masukkan IP bulb atau klik Cari.", "muted")
         if self.ip_var.get().strip():
             # A saved IP may be stale (DHCP); the failed connect triggers a
@@ -365,6 +411,7 @@ class YeelightGui(tk.Tk):
         self.notebook = notebook
         self._build_control_tab(notebook)
         self._build_effects_tab(notebook)
+        self._build_schedule_tab(notebook)
         self._build_diag_tab(notebook)
         self._build_info_tab(notebook)
 
@@ -669,18 +716,193 @@ class YeelightGui(tk.Tk):
             command=self.set_timer,
         )
         timer_button.pack(side="left", padx=(12, 0))
-        self._controls.extend([timer_spin, timer_button])
+        timer_cancel = ttk.Button(
+            timer_row, text="Batalkan", command=self.cancel_timer
+        )
+        timer_cancel.pack(side="left", padx=(8, 0))
+
+        quick_row = tk.Frame(timer, bg=PANEL)
+        quick_row.pack(fill="x", pady=(10, 0))
+        ttk.Label(quick_row, text="Cepat:", style="PanelMuted.TLabel").pack(side="left")
+        quick_buttons: list[ttk.Button] = []
+        for minutes in (5, 15, 30, 60):
+            quick = ttk.Button(
+                quick_row,
+                text=f"{minutes} mnt",
+                command=lambda m=minutes: self.set_timer(m),
+            )
+            quick.pack(side="left", padx=(6, 0))
+            quick_buttons.append(quick)
+
+        ttk.Label(timer, textvariable=self.timer_remaining_var, style="Panel.TLabel").pack(
+            anchor="w", pady=(10, 0)
+        )
         ttk.Label(
             timer,
             text="Timer disimpan di firmware; tetap berjalan walau aplikasi ditutup.",
             style="PanelMuted.TLabel",
             wraplength=380,
             justify="left",
+        ).pack(anchor="w", pady=(4, 0))
+        self._controls.extend([timer_spin, timer_button, timer_cancel, *quick_buttons])
+
+    def _build_schedule_tab(self, notebook: ttk.Notebook) -> None:
+        page = self._page(notebook)
+        notebook.tab(2, text="  Jadwal  ")
+        page.grid_columnconfigure(0, weight=0, minsize=360)
+        page.grid_columnconfigure(1, weight=1)
+        page.grid_rowconfigure(0, weight=1)
+
+        form_card, form = self._card(
+            page,
+            "Tambah jadwal",
+            "Alarm harian: lampu menyala atau padam sendiri",
+        )
+        form_card.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+
+        clock_row = tk.Frame(form, bg=PANEL)
+        clock_row.pack(fill="x")
+        ttk.Label(clock_row, text="Jam", style="Panel.TLabel").pack(side="left")
+        hour_spin = ttk.Spinbox(
+            clock_row, from_=0, to=23, width=3, textvariable=self.schedule_hour_var
+        )
+        hour_spin.pack(side="left", padx=(8, 2))
+        ttk.Label(clock_row, text=":", style="Panel.TLabel").pack(side="left")
+        minute_spin = ttk.Spinbox(
+            clock_row, from_=0, to=59, width=3, textvariable=self.schedule_minute_var
+        )
+        minute_spin.pack(side="left", padx=(2, 12))
+        ttk.Label(clock_row, text="Aksi", style="Panel.TLabel").pack(side="left")
+        action_box = ttk.Combobox(
+            clock_row,
+            textvariable=self.schedule_action_var,
+            values=("Nyalakan", "Padamkan"),
+            state="readonly",
+            width=11,
+        )
+        action_box.pack(side="left", padx=(8, 0))
+
+        days_row = tk.Frame(form, bg=PANEL)
+        days_row.pack(fill="x", pady=(10, 0))
+        ttk.Label(days_row, text="Hari", style="Panel.TLabel").pack(side="left")
+        day_buttons: list[ttk.Checkbutton] = []
+        for day in range(7):
+            check = ttk.Checkbutton(
+                days_row,
+                text=DAY_LABELS[day],
+                variable=self.schedule_days_vars[day],
+            )
+            check.pack(side="left", padx=(6, 0))
+            day_buttons.append(check)
+
+        preset_row = tk.Frame(form, bg=PANEL)
+        preset_row.pack(fill="x", pady=(6, 0))
+        ttk.Button(
+            preset_row,
+            text="Setiap hari",
+            command=lambda: self._set_schedule_days(EVERY_DAY),
+        ).pack(side="left")
+        ttk.Button(
+            preset_row,
+            text="Hari kerja",
+            command=lambda: self._set_schedule_days((0, 1, 2, 3, 4)),
+        ).pack(side="left", padx=(6, 0))
+        ttk.Button(
+            preset_row,
+            text="Akhir pekan",
+            command=lambda: self._set_schedule_days((5, 6)),
+        ).pack(side="left", padx=(6, 0))
+
+        light_row = tk.Frame(form, bg=PANEL)
+        light_row.pack(fill="x", pady=(12, 0))
+        ttk.Label(light_row, text="Nyala", style="Panel.TLabel").pack(side="left")
+        bright_spin = ttk.Spinbox(
+            light_row, from_=1, to=100, width=4, textvariable=self.schedule_bright_var
+        )
+        bright_spin.pack(side="left", padx=(8, 2))
+        ttk.Label(light_row, text="%", style="PanelMuted.TLabel").pack(side="left")
+        ct_spin = ttk.Spinbox(
+            light_row, from_=1700, to=6500, increment=100, width=6,
+            textvariable=self.schedule_ct_var,
+        )
+        ct_spin.pack(side="left", padx=(10, 2))
+        ttk.Label(light_row, text="K", style="PanelMuted.TLabel").pack(side="left")
+        fade_spin = ttk.Spinbox(
+            light_row, from_=0, to=60, width=4, textvariable=self.schedule_fade_var
+        )
+        fade_spin.pack(side="left", padx=(10, 2))
+        ttk.Label(light_row, text="detik transisi", style="PanelMuted.TLabel").pack(
+            side="left"
+        )
+
+        label_row = tk.Frame(form, bg=PANEL)
+        label_row.pack(fill="x", pady=(10, 0))
+        ttk.Label(label_row, text="Nama", style="Panel.TLabel").pack(side="left")
+        ttk.Entry(label_row, textvariable=self.schedule_label_var, width=22).pack(
+            side="left", padx=(8, 0)
+        )
+        ttk.Label(
+            label_row, text="opsional", style="PanelMuted.TLabel"
+        ).pack(side="left", padx=(8, 0))
+
+        add_button = ttk.Button(
+            form,
+            text="Tambah jadwal",
+            style="Accent.TButton",
+            command=self.add_schedule,
+        )
+        add_button.pack(anchor="w", pady=(12, 0))
+        ttk.Label(
+            form,
+            textvariable=self.schedule_hint_var,
+            style="PanelMuted.TLabel",
+            wraplength=300,
+            justify="left",
+        ).pack(anchor="w", pady=(8, 0))
+
+        list_card, list_box = self._card(
+            page,
+            "Daftar jadwal",
+            "Berjalan selama aplikasi ini terbuka",
+        )
+        list_card.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
+
+        list_area = tk.Frame(list_box, bg=PANEL)
+        list_area.pack(fill="both", expand=True)
+        canvas = tk.Canvas(list_area, bg=PANEL, highlightthickness=0, bd=0)
+        scrollbar = ttk.Scrollbar(list_area, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        inner = tk.Frame(canvas, bg=PANEL)
+        window = canvas.create_window((0, 0), window=inner, anchor="nw")
+        inner.bind(
+            "<Configure>",
+            lambda event: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure(window, width=event.width),
+        )
+        self._schedule_list = inner
+        self._schedule_canvas = canvas
+
+        ttk.Label(
+            list_box,
+            text=(
+                "Jadwal disimpan di schedules.json dan tetap ada setelah aplikasi "
+                "ditutup. Lampu hanya menjalankannya selama aplikasi ini terbuka."
+            ),
+            style="PanelMuted.TLabel",
+            wraplength=460,
+            justify="left",
         ).pack(anchor="w", pady=(10, 0))
+
+        self._refresh_schedule_list()
 
     def _build_diag_tab(self, notebook: ttk.Notebook) -> None:
         page = self._page(notebook)
-        notebook.tab(2, text="  miIO & Diagnosa  ")
+        notebook.tab(3, text="  miIO & Diagnosa  ")
         explain, box = self._card(
             page,
             "Koneksi tanpa app",
@@ -737,7 +959,7 @@ class YeelightGui(tk.Tk):
 
     def _build_info_tab(self, notebook: ttk.Notebook) -> None:
         page = self._page(notebook)
-        notebook.tab(3, text="  Info & Raw  ")
+        notebook.tab(4, text="  Info & Raw  ")
         page.grid_columnconfigure(0, weight=1, uniform="i")
         page.grid_columnconfigure(1, weight=1, uniform="i")
         page.grid_rowconfigure(1, weight=1)
@@ -1324,18 +1546,204 @@ class YeelightGui(tk.Tk):
     def stop_flow(self) -> None:
         self._send("stop_cf", [])
 
-    def set_timer(self) -> None:
-        try:
-            minutes = clamp(int(self.timer_var.get()), 1, 240)
-        except ValueError:
-            messagebox.showwarning("Timer", "Masukkan jumlah menit.")
-            return
+    def set_timer(self, minutes: int | None = None) -> None:
+        if minutes is None:
+            try:
+                minutes = int(self.timer_var.get())
+            except ValueError:
+                messagebox.showwarning("Timer", "Masukkan jumlah menit.")
+                return
+        minutes = clamp(int(minutes), 1, 240)
+        self.timer_var.set(str(minutes))
         bright = self.state.get("bright")
         if not isinstance(bright, int):
             bright = 100
         # auto_delay_off: brightness, minutes
         self._send("set_scene", ["auto_delay_off", bright, minutes])
+        self._timer_deadline = time.monotonic() + minutes * 60
+        self._update_timer_label()
         self.log(f"Timer mati dipasang: {minutes} menit.", "ok")
+
+    def cancel_timer(self) -> None:
+        if self.client is None or not self.connected:
+            self.log("Belum terhubung ke bulb.", "error")
+            return
+        # Timer countdown-off adalah cron tipe 0 di firmware.
+        self._send("cron_del", [0])
+        self._timer_deadline = None
+        self._update_timer_label()
+        self.log("Timer mati dibatalkan.", "muted")
+
+    def _update_timer_label(self) -> None:
+        if self._timer_deadline is None:
+            self.timer_remaining_var.set("Timer tidak aktif.")
+            return
+        remaining = int(self._timer_deadline - time.monotonic())
+        if remaining <= 0:
+            self._timer_deadline = None
+            self.timer_remaining_var.set("Timer selesai.")
+            return
+        self.timer_remaining_var.set(
+            f"Timer aktif: {remaining // 60:02d}:{remaining % 60:02d} tersisa"
+        )
+
+    # ------------------------------------------------------------------ jadwal
+
+    def _set_schedule_days(self, days: tuple[int, ...]) -> None:
+        for day, var in self.schedule_days_vars.items():
+            var.set(day in days)
+
+    def add_schedule(self) -> None:
+        try:
+            hour = clamp(int(self.schedule_hour_var.get()), 0, 23)
+            minute = clamp(int(self.schedule_minute_var.get()), 0, 59)
+            brightness = clamp(int(self.schedule_bright_var.get() or 60), 1, 100)
+            ct = clamp(int(self.schedule_ct_var.get() or 4000), 1700, 6500)
+            fade = clamp(int(round(float(self.schedule_fade_var.get() or 0) * 1000)), 0, 60_000)
+        except ValueError:
+            messagebox.showwarning(
+                "Jadwal", "Jam, kecerahan, suhu, dan transisi harus berupa angka."
+            )
+            return
+        days = tuple(day for day, var in self.schedule_days_vars.items() if var.get())
+        if not days:
+            messagebox.showwarning("Jadwal", "Pilih minimal satu hari.")
+            return
+        action = ACTION_OFF if self.schedule_action_var.get() == "Padamkan" else ACTION_ON
+        try:
+            schedule = Schedule(
+                at=f"{hour:02d}:{minute:02d}",
+                action=action,
+                days=days,
+                brightness=brightness,
+                ct=ct,
+                fade=fade,
+                label=self.schedule_label_var.get(),
+            )
+        except ValueError as exc:
+            messagebox.showwarning("Jadwal", str(exc))
+            return
+        self.schedules.add(schedule)
+        self.log(f"Jadwal ditambah: {schedule.describe()}", "ok")
+        self.schedule_label_var.set("")
+        self.schedule_hint_var.set("Jadwal aktif. Lampu akan mengikuti jam PC ini.")
+        self._refresh_schedule_list()
+
+    def remove_schedule(self, schedule_id: str) -> None:
+        target = next((item for item in self.schedules if item.id == schedule_id), None)
+        if target is None:
+            return
+        if not messagebox.askyesno("Hapus jadwal", f"Hapus jadwal {target.describe()}?"):
+            return
+        if self.schedules.remove(schedule_id):
+            self.log("Jadwal dihapus.", "muted")
+            self._refresh_schedule_list()
+
+    def toggle_schedule(self, schedule_id: str) -> None:
+        updated = self.schedules.toggle(schedule_id)
+        if updated is None:
+            return
+        state = "diaktifkan" if updated.enabled else "dinonaktifkan"
+        self.log(f"Jadwal {updated.at} {state}.", "muted")
+        self._refresh_schedule_list()
+
+    def _next_run_text(self, schedule: Schedule) -> str:
+        upcoming = schedule.next_run(datetime.now())
+        if upcoming is None:
+            return "nonaktif"
+        day = DAY_LABELS[upcoming.weekday()]
+        month = MONTH_LABELS[upcoming.month - 1]
+        return f"berikutnya {day} {upcoming.day:02d} {month} {upcoming:%H:%M}"
+
+    def _refresh_schedule_list(self) -> None:
+        frame = getattr(self, "_schedule_list", None)
+        if frame is None:
+            return
+        for child in frame.winfo_children():
+            child.destroy()
+        if len(self.schedules) == 0:
+            ttk.Label(
+                frame,
+                text="Belum ada jadwal. Isi formulir di kiri lalu klik Tambah jadwal.",
+                style="PanelMuted.TLabel",
+                wraplength=420,
+                justify="left",
+            ).pack(anchor="w", pady=(4, 0))
+        else:
+            for item in self.schedules:
+                row = tk.Frame(frame, bg=PANEL2, padx=12, pady=10)
+                row.pack(fill="x", pady=(0, 8))
+                text = tk.Frame(row, bg=PANEL2)
+                text.pack(side="left", fill="x", expand=True)
+                title = item.describe()
+                tk.Label(
+                    text,
+                    text=title,
+                    bg=PANEL2,
+                    fg=FG if item.enabled else MUTED,
+                    font=("Segoe UI Semibold", 10),
+                    anchor="w",
+                    justify="left",
+                    wraplength=380,
+                ).pack(anchor="w")
+                tk.Label(
+                    text,
+                    text=("nonaktif" if not item.enabled else self._next_run_text(item)),
+                    bg=PANEL2,
+                    fg=MUTED,
+                    font=("Segoe UI", 9),
+                    anchor="w",
+                ).pack(anchor="w")
+                buttons = tk.Frame(row, bg=PANEL2)
+                buttons.pack(side="right")
+                ttk.Button(
+                    buttons,
+                    text="Aktifkan" if not item.enabled else "Nonaktifkan",
+                    width=12,
+                    command=lambda sid=item.id: self.toggle_schedule(sid),
+                ).pack(side="left")
+                ttk.Button(
+                    buttons,
+                    text="Hapus",
+                    width=7,
+                    command=lambda sid=item.id: self.remove_schedule(sid),
+                ).pack(side="left", padx=(6, 0))
+        canvas = getattr(self, "_schedule_canvas", None)
+        if canvas is not None:
+            canvas.yview_moveto(0.0)
+
+    def _schedule_tick(self) -> None:
+        self._schedule_job = None
+        if self._closing:
+            return
+        self._update_timer_label()
+        if self.connected and self.client is not None:
+            now = datetime.now()
+            fired = self.schedules.due(now)
+            for item in fired:
+                self._fire_schedule(item)
+            if fired:
+                self._refresh_schedule_list()
+        self._schedule_job = self.after(10_000, self._schedule_tick)
+
+    def _fire_schedule(self, schedule: Schedule) -> None:
+        client = self.client
+        self.log(f"Jadwal terpicu: {schedule.describe()}", "ok")
+        if client is None:
+            return
+        commands = schedule.commands()
+
+        def work() -> list[Any]:
+            results: list[Any] = []
+            for method, params in commands:
+                results.append(client.send(method, params))
+            return results
+
+        def done(_result: Any) -> None:
+            self.log("Jadwal selesai dijalankan.", "muted")
+            self.after(400, self._refresh_once)
+
+        self._run(work, done, lambda exc: self.log(f"Jadwal gagal: {exc}", "error"))
 
     def rename_bulb(self) -> None:
         name = self.rename_var.get().strip()
@@ -1452,7 +1860,7 @@ class YeelightGui(tk.Tk):
                 self._set_status("miIO tanpa token", MUTED)
                 self.log("miIO menjawab, tetapi token tidak dibocorkan.", "muted")
                 self.diag("Token: tidak tersedia (0x00)", "muted")
-            self.notebook.select(2)
+            self.notebook.select(3)
 
         def failed(exc: Exception) -> None:
             self._set_status("miIO gagal", RED)
@@ -1672,7 +2080,7 @@ class YeelightGui(tk.Tk):
                 self.diag(text, level)
             self._set_status("Diagnosa selesai", MUTED)
             self.log("Diagnosa selesai.", "muted")
-            self.notebook.select(2)
+            self.notebook.select(3)
 
         self._run(work, done, lambda exc: self.log(f"Diagnosa gagal: {exc}", "error"))
 
@@ -1686,6 +2094,12 @@ class YeelightGui(tk.Tk):
                 self.after_cancel(self._poll_job)
             except tk.TclError:
                 pass
+        if self._schedule_job is not None:
+            try:
+                self.after_cancel(self._schedule_job)
+            except tk.TclError:
+                pass
+        self.schedules.save()
         if self.client is not None:
             try:
                 self.client.close()
