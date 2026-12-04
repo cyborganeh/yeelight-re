@@ -1,4 +1,4 @@
-yeelight-re 0.3.0 - Windows x64
+yeelight-re 0.5.0 - Windows x64
 ===============================
 
 Toolkit lokal untuk Yeelight YLDP06YL (color2). Tidak butuh Python,
@@ -39,8 +39,21 @@ Sambungkan PC ke hotspot lampu, lalu klik "Pairing Wi-Fi (Reset)" untuk
 mengirim nama & password Wi-Fi rumah tanpa app!
 
 Fitur GUI: daya, kecerahan, warna (color picker + swatch), HSV, suhu warna,
-scene, flow, music mode, timer mati, ganti nama, raw command, diagnosa,
+scene, flow, music mode, timer mati (tombol cepat 5/15/30/60, sisa waktu,
+dan Batalkan), jadwal/alarm harian, ganti nama, raw command, diagnosa,
 pindai subnet, dan log aktivitas.
+
+JADWAL HARIAN (tab "Jadwal")
+----------------------------
+Nyalakan lampu pada jam tertentu (kecerahan, suhu warna, fade-in) atau
+padamkan lampu, pilih hari (setiap hari / hari kerja / akhir pekan /
+kombinasi bebas), beri nama, lalu klik "Tambah jadwal". Tiap baris punya
+tombol Aktifkan/Nonaktifkan, Hapus, dan pratinjau jadwal berikutnya.
+
+Jadwal disimpan di %APPDATA%\yeelight-re\schedules.json dan dijalankan
+oleh aplikasi ini (bukan oleh lampu), jadi GUI harus tetap berjalan
+(boleh diminimalkan) dan PC harus menyala saat jamnya tiba. Firmware
+color2 hanya mendukung hitung mundur mati, bukan jadwal nyala.
 
 Jalankan dengan IP langsung:
   yeelight-re-gui.exe --ip 192.168.1.20
