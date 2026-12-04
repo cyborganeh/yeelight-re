@@ -129,8 +129,10 @@ class YeelightGui(tk.Tk):
         super().__init__()
         saved = self._load_settings()
         self.title("yeelight-re — YLDP06YL")
-        self.geometry("1060x760")
-        self.minsize(940, 660)
+        width = min(1060, self.winfo_screenwidth() - 80)
+        height = min(860, self.winfo_screenheight() - 80)
+        self.geometry(f"{width}x{height}")
+        self.minsize(min(940, width), min(660, height))
         self.configure(bg=BG)
 
         icon = _resource("yeelight.ico")
@@ -466,6 +468,45 @@ class YeelightGui(tk.Tk):
         notebook.add(page, text="  Kontrol  ")
         return page
 
+    def _scroll_page(self, notebook: ttk.Notebook) -> tk.Frame:
+        """Tab dengan gulungan vertikal bila isinya lebih tinggi dari jendela."""
+        outer = self._page(notebook)
+        canvas = tk.Canvas(outer, bg=BG, highlightthickness=0, bd=0)
+        scrollbar = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        inner = tk.Frame(canvas, bg=BG)
+        window = canvas.create_window((0, 0), window=inner, anchor="nw")
+
+        def sync_scrollbar() -> None:
+            needs = inner.winfo_reqheight() > canvas.winfo_height() + 1
+            if needs and not scrollbar.winfo_ismapped():
+                scrollbar.pack(side="right", fill="y", before=canvas)
+            elif not needs and scrollbar.winfo_ismapped():
+                scrollbar.pack_forget()
+
+        def on_inner(_event: object) -> None:
+            canvas.configure(scrollregion=canvas.bbox("all"))
+            sync_scrollbar()
+
+        def on_canvas(event: tk.Event) -> None:
+            canvas.itemconfigure(window, width=event.width)
+            sync_scrollbar()
+
+        inner.bind("<Configure>", on_inner)
+        canvas.bind("<Configure>", on_canvas)
+
+        def wheel(event: tk.Event) -> None:
+            if inner.winfo_reqheight() <= canvas.winfo_height():
+                return
+            canvas.yview_scroll(int(-event.delta / 120), "units")
+
+        canvas.bind("<Enter>", lambda event: canvas.bind_all("<MouseWheel>", wheel))
+        canvas.bind("<Leave>", lambda event: canvas.unbind_all("<MouseWheel>"))
+        return inner
+
     def _card(self, parent: tk.Widget, title: str, subtitle: str = "") -> tuple[tk.Frame, tk.Frame]:
         card = tk.Frame(parent, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
         box = tk.Frame(card, bg=PANEL, padx=16, pady=14)
@@ -610,12 +651,11 @@ class YeelightGui(tk.Tk):
             self._controls.append(button)
 
     def _build_effects_tab(self, notebook: ttk.Notebook) -> None:
-        page = self._page(notebook)
+        page = self._scroll_page(notebook)
         notebook.tab(1, text="  Efek  ")
         page.grid_columnconfigure(0, weight=1, uniform="e")
         page.grid_columnconfigure(1, weight=1, uniform="e")
-        page.grid_rowconfigure(0, weight=1)
-        page.grid_rowconfigure(1, weight=1)
+        page.grid_rowconfigure(2, weight=1)
 
         scene_card, scene = self._card(page, "Scene", "Suasana siap pakai")
         scene_card.grid(row=0, column=0, sticky="nsew", padx=(0, 6), pady=(0, 12))
@@ -721,22 +761,21 @@ class YeelightGui(tk.Tk):
         )
         timer_cancel.pack(side="left", padx=(8, 0))
 
-        quick_row = tk.Frame(timer, bg=PANEL)
-        quick_row.pack(fill="x", pady=(10, 0))
-        ttk.Label(quick_row, text="Cepat:", style="PanelMuted.TLabel").pack(side="left")
+        status_row = tk.Frame(timer, bg=PANEL)
+        status_row.pack(fill="x", pady=(10, 0))
+        ttk.Label(
+            status_row, textvariable=self.timer_remaining_var, style="Panel.TLabel"
+        ).pack(side="left")
         quick_buttons: list[ttk.Button] = []
-        for minutes in (5, 15, 30, 60):
+        for minutes in (60, 30, 15, 5):
             quick = ttk.Button(
-                quick_row,
+                status_row,
                 text=f"{minutes} mnt",
                 command=lambda m=minutes: self.set_timer(m),
             )
-            quick.pack(side="left", padx=(6, 0))
+            quick.pack(side="right", padx=(6, 0))
             quick_buttons.append(quick)
-
-        ttk.Label(timer, textvariable=self.timer_remaining_var, style="Panel.TLabel").pack(
-            anchor="w", pady=(10, 0)
-        )
+        quick_buttons.reverse()
         ttk.Label(
             timer,
             text="Timer disimpan di firmware; tetap berjalan walau aplikasi ditutup.",
@@ -815,7 +854,7 @@ class YeelightGui(tk.Tk):
 
         light_row = tk.Frame(form, bg=PANEL)
         light_row.pack(fill="x", pady=(12, 0))
-        ttk.Label(light_row, text="Nyala", style="Panel.TLabel").pack(side="left")
+        ttk.Label(light_row, text="Saat nyala", style="Panel.TLabel").pack(side="left")
         bright_spin = ttk.Spinbox(
             light_row, from_=1, to=100, width=4, textvariable=self.schedule_bright_var
         )
@@ -827,13 +866,15 @@ class YeelightGui(tk.Tk):
         )
         ct_spin.pack(side="left", padx=(10, 2))
         ttk.Label(light_row, text="K", style="PanelMuted.TLabel").pack(side="left")
+
+        fade_row = tk.Frame(form, bg=PANEL)
+        fade_row.pack(fill="x", pady=(8, 0))
+        ttk.Label(fade_row, text="Transisi", style="Panel.TLabel").pack(side="left")
         fade_spin = ttk.Spinbox(
-            light_row, from_=0, to=60, width=4, textvariable=self.schedule_fade_var
+            fade_row, from_=0, to=60, width=4, textvariable=self.schedule_fade_var
         )
-        fade_spin.pack(side="left", padx=(10, 2))
-        ttk.Label(light_row, text="detik transisi", style="PanelMuted.TLabel").pack(
-            side="left"
-        )
+        fade_spin.pack(side="left", padx=(8, 2))
+        ttk.Label(fade_row, text="detik", style="PanelMuted.TLabel").pack(side="left")
 
         label_row = tk.Frame(form, bg=PANEL)
         label_row.pack(fill="x", pady=(10, 0))
@@ -868,7 +909,19 @@ class YeelightGui(tk.Tk):
         list_card.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
 
         list_area = tk.Frame(list_box, bg=PANEL)
-        list_area.pack(fill="both", expand=True)
+
+        ttk.Label(
+            list_box,
+            text=(
+                "Jadwal disimpan di schedules.json dan tetap ada setelah aplikasi "
+                "ditutup. Lampu hanya menjalankannya selama aplikasi ini terbuka."
+            ),
+            style="PanelMuted.TLabel",
+            wraplength=460,
+            justify="left",
+        ).pack(side="bottom", anchor="w", pady=(10, 0))
+
+        list_area.pack(side="top", fill="both", expand=True)
         canvas = tk.Canvas(list_area, bg=PANEL, highlightthickness=0, bd=0)
         scrollbar = ttk.Scrollbar(list_area, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=scrollbar.set)
@@ -886,17 +939,6 @@ class YeelightGui(tk.Tk):
         )
         self._schedule_list = inner
         self._schedule_canvas = canvas
-
-        ttk.Label(
-            list_box,
-            text=(
-                "Jadwal disimpan di schedules.json dan tetap ada setelah aplikasi "
-                "ditutup. Lampu hanya menjalankannya selama aplikasi ini terbuka."
-            ),
-            style="PanelMuted.TLabel",
-            wraplength=460,
-            justify="left",
-        ).pack(anchor="w", pady=(10, 0))
 
         self._refresh_schedule_list()
 
@@ -1584,7 +1626,7 @@ class YeelightGui(tk.Tk):
             self.timer_remaining_var.set("Timer selesai.")
             return
         self.timer_remaining_var.set(
-            f"Timer aktif: {remaining // 60:02d}:{remaining % 60:02d} tersisa"
+            f"{remaining // 60:02d}:{remaining % 60:02d} tersisa"
         )
 
     # ------------------------------------------------------------------ jadwal
@@ -1673,29 +1715,8 @@ class YeelightGui(tk.Tk):
             for item in self.schedules:
                 row = tk.Frame(frame, bg=PANEL2, padx=12, pady=10)
                 row.pack(fill="x", pady=(0, 8))
-                text = tk.Frame(row, bg=PANEL2)
-                text.pack(side="left", fill="x", expand=True)
-                title = item.describe()
-                tk.Label(
-                    text,
-                    text=title,
-                    bg=PANEL2,
-                    fg=FG if item.enabled else MUTED,
-                    font=("Segoe UI Semibold", 10),
-                    anchor="w",
-                    justify="left",
-                    wraplength=380,
-                ).pack(anchor="w")
-                tk.Label(
-                    text,
-                    text=("nonaktif" if not item.enabled else self._next_run_text(item)),
-                    bg=PANEL2,
-                    fg=MUTED,
-                    font=("Segoe UI", 9),
-                    anchor="w",
-                ).pack(anchor="w")
                 buttons = tk.Frame(row, bg=PANEL2)
-                buttons.pack(side="right")
+                buttons.pack(side="right", padx=(10, 0))
                 ttk.Button(
                     buttons,
                     text="Aktifkan" if not item.enabled else "Nonaktifkan",
@@ -1708,6 +1729,27 @@ class YeelightGui(tk.Tk):
                     width=7,
                     command=lambda sid=item.id: self.remove_schedule(sid),
                 ).pack(side="left", padx=(6, 0))
+                text = tk.Frame(row, bg=PANEL2)
+                text.pack(side="left", fill="x", expand=True)
+                title = item.describe()
+                tk.Label(
+                    text,
+                    text=title,
+                    bg=PANEL2,
+                    fg=FG if item.enabled else MUTED,
+                    font=("Segoe UI Semibold", 10),
+                    anchor="w",
+                    justify="left",
+                    wraplength=300,
+                ).pack(anchor="w")
+                tk.Label(
+                    text,
+                    text=("nonaktif" if not item.enabled else self._next_run_text(item)),
+                    bg=PANEL2,
+                    fg=MUTED,
+                    font=("Segoe UI", 9),
+                    anchor="w",
+                ).pack(anchor="w")
         canvas = getattr(self, "_schedule_canvas", None)
         if canvas is not None:
             canvas.yview_moveto(0.0)
