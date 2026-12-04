@@ -66,6 +66,17 @@ was ported directly to Swift without third-party dependencies.
 | Not included | Login, cloud, telemetry, ads, subscriptions |
 | Distribution | **Unsigned IPA** signed manually with a free Apple ID through Sideloadly or AltStore |
 
+### Schedules and timers
+
+- **Schedules** live in the app, because the `color2` firmware only accepts a
+  countdown-off cron (`cron_add` type 0). The app evaluates them every 20
+  seconds while active, and catches up when it returns to the foreground.
+- **Local notifications** fire at the scheduled time even when the app is
+  closed, so you are reminded to open the app (or press **Jalankan** on the row)
+  to actually change the light.
+- The **automatic-off timer** runs inside the firmware and keeps working even
+  if the app is closed; press **Batalkan** to clear it with `cron_del 0`.
+
 ### Download the ready-built IPA
 
 The automatically built IPA is available on this repository's
@@ -84,8 +95,9 @@ Result: `dist/yeelight-ios-0.2.0.ipa`, which can then be installed with Sideload
 AltStore. A free Apple ID is sufficient; a paid developer account is not required.
 
 > [!IMPORTANT]
-> - The IPA is **not included** in this repository because it must be compiled with Xcode on macOS.
->   The build script prepares everything automatically, including `xcodegen` if it is missing.
+> - The IPA is **not committed** to this repository, but the ready-made build is
+>   attached to the Releases page; the build script prepares everything
+>   automatically, including `xcodegen` if it is missing.
 > - A free Apple ID signature is valid for **7 days**, after which the app must be signed again.
 >   Sideloadly or AltStore can update it automatically.
 > - On the first scan, iOS asks for **Local Network** permission. This is required;

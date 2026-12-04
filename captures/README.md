@@ -1,17 +1,18 @@
 # Captures
 
-Contoh transaksi di folder ini adalah **contoh sintetis** yang mengikuti protokol, bukan rekaman dari unit fisik. Gunakan sebagai referensi format.
+The sample transactions in this folder are **synthetic examples** that follow the
+protocol, not recordings from a physical unit. Use them as a format reference.
 
-Untuk merekam unit sendiri:
+To record your own unit:
 
-1. Pasang Wireshark/tshark.
+1. Install Wireshark/tshark.
 2. Filter: `tcp.port == 55443 || udp.port == 1982`.
-3. Jalankan `yeelight-re` atau app, lalu simpan `.pcapng`.
-4. Jangan commit file pcap berisi data pribadi (IP/MAC/nama).
-5. Tambahkan catatan model, `fw_ver`, dan isi `support` di filename/README.
+3. Run `yeelight-re` or the app, then save a `.pcapng`.
+4. Do not commit pcap files that contain personal data (IP/MAC/name).
+5. Add the model, `fw_ver`, and the contents of `support` to the filename/README.
 
-File contoh:
+Sample files:
 
-- `ssdp-color2.txt` — respons discovery.
-- `session-color2.txt` — sesi TCP: get_prop, power, brightness, RGB, CT, flow, notifikasi.
-- `music-mode.txt` — alur music mode via TCP + UDP.
+- `ssdp-color2.txt` — discovery response.
+- `session-color2.txt` — TCP session: get_prop, power, brightness, RGB, CT, flow, notifications.
+- `music-mode.txt` — music mode flow over TCP + UDP.

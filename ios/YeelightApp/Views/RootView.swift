@@ -188,7 +188,7 @@ struct RootView: View {
                 .font(.caption)
                 .foregroundStyle(Theme.fg)
             Spacer()
-            Button("Buka") { tab = 2 }
+            Button("Buka") { tab = 3 }
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Theme.accent)
         }

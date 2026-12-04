@@ -1,103 +1,105 @@
-# yeelight-re untuk iOS
+# yeelight-re for iOS
 
-Aplikasi iPhone native (SwiftUI) untuk mengontrol **Yeelight YLDP06YL** langsung
-di LAN — tanpa akun, tanpa cloud, tanpa aplikasi resmi Yeelight.
+A native SwiftUI iPhone app to control the **Yeelight YLDP06YL** directly on your
+LAN — no account, no cloud, no official Yeelight app.
 
-Hasil akhir: **IPA unsigned** yang Anda tanda tangani sendiri dengan Sideloadly
-atau AltStore memakai Apple ID biasa (tidak perlu akun developer berbayar).
+The result is an **unsigned IPA** that you sign yourself with Sideloadly or
+AltStore using a regular Apple ID (no paid developer account required).
 
-> Proyek ini adalah port dari toolkit Windows di folder induk. Logika protokol
-> (`protocol.py`, `client.py`, `discovery.py`, `miio.py`) diterjemahkan ke Swift,
-> GUI tkinter diganti SwiftUI.
+> This project is a port of the Windows toolkit in the parent folder. The
+> protocol logic (`protocol.py`, `client.py`, `discovery.py`, `miio.py`) was
+> translated to Swift, and the Tkinter GUI was replaced with SwiftUI.
 
 ---
 
-## Fitur
+## Features
 
-| Fitur | Status |
+| Feature | Status |
 |---|:---:|
-| Koneksi TCP 55443 persisten + sinkronisasi state tiap 2,5 detik | ✅ |
-| **Pindai jaringan** (TCP 55443 + verifikasi `get_prop`) untuk IP DHCP yang berubah | ✅ |
-| Pindai otomatis saat app dibuka kalau IP tersimpan mati | ✅ |
-| Daya, kecerahan, warna (picker + 10 swatch), HSV, suhu warna 1700–6500 K | ✅ |
-| 9 preset scene | ✅ |
-| 5 preset flow animasi + stop | ✅ |
-| Timer mati otomatis (5/15/30/60 + batal) | ✅ |
-| **Jadwal/alarm harian**: nyala atau padam pada jam tertentu, pilih hari, fade-in | ✅ |
-| Notifikasi lokal saat jadwal jatuh tempo (walau app ditutup) | ✅ |
-| Ganti nama lampu | ✅ |
-| Raw JSON-RPC untuk reverse engineering | ✅ |
-| miIO: cek handshake + buka LAN Control (`set_ps cfg_lan_ctrl=1`) | ✅ |
-| SSDP / multicast discovery | ❌ (butuh entitlement multicast; pindai TCP sudah cukup) |
-| Music mode (streaming UDP) | ❌ belum diporting |
+| Persistent TCP 55443 connection + state sync every 2.5 seconds | ✅ |
+| **Network scan** (TCP 55443 + `get_prop` verification) for DHCP address changes | ✅ |
+| Automatic scan on launch when the saved IP stops responding | ✅ |
+| Power, brightness, color (picker + 10 swatches), HSV, color temperature 1700–6500 K | ✅ |
+| 9 scene presets | ✅ |
+| 5 flow animation presets + stop | ✅ |
+| Automatic-off timer (5/15/30/60 quick buttons + cancel) | ✅ |
+| **Daily schedule/alarm**: turn on or off at a chosen time, pick weekdays, fade-in | ✅ |
+| Local notification when a schedule is due (even if the app is closed) | ✅ |
+| Rename the bulb | ✅ |
+| Raw JSON-RPC for reverse engineering | ✅ |
+| miIO: handshake check + open LAN Control (`set_ps cfg_lan_ctrl=1`) | ✅ |
+| SSDP / multicast discovery | ❌ (requires the multicast entitlement; the TCP scan is enough) |
+| Music mode (UDP streaming) | ❌ not ported yet |
 
 ---
 
-## Yang Anda butuhkan
+## Requirements
 
-- **Mac** dengan **Xcode 15+** (gratis dari App Store). Xcode butuh macOS terbaru
-  yang didukung; cek kompatibilitas di App Store.
-- **XcodeGen** — skrip build memasangnya otomatis lewat Homebrew kalau belum ada.
-- **iPhone** iOS 16 atau lebih baru.
-- **Sideloadly** (Windows/Mac) *atau* **AltStore** untuk memasang IPA.
-- Apple ID biasa. Akun developer berbayar **tidak diperlukan** untuk sideload.
+- **Mac** with **Xcode 15+** (free from the App Store). Xcode requires a recent
+  macOS version; check compatibility in the App Store.
+- **XcodeGen** — the build script installs it automatically through Homebrew
+  if it is missing.
+- **iPhone** running iOS 16 or newer.
+- **Sideloadly** (Windows/Mac) *or* **AltStore** to install the IPA.
+- A regular Apple ID. A paid developer account is **not required** for sideloading.
 
 ---
 
-## Unduh IPA siap pakai
+## Download the ready-built IPA
 
-Kalau tidak ingin memasang Xcode, IPA hasil build otomatis sudah tersedia di
-halaman [**Releases**](https://github.com/cyborganeh/yeelight-re/releases) repo
-ini. Unduh `yeelight-ios-0.2.0.ipa` (590.932 byte) lalu langsung ke bagian
-[sideload](#memasang-di-iphone-sideload).
+If you do not want to install Xcode, the automatically built IPA is available on
+this repository's [**Releases**](https://github.com/cyborganeh/yeelight-re/releases)
+page. Download `yeelight-ios-0.2.0.ipa` (590,932 bytes) and go straight to
+[installing on iPhone](#installing-on-iphone-sideload).
 
 ```
 sha256  2c06c03d7159c9789bde717a69ea4442c1454fc71f1cb3af1b34a353976b5088
 ```
 
-Cek di Mac/Linux dengan `shasum -a 256 yeelight-ios-0.2.0.ipa`, di Windows
-dengan `Get-FileHash .\yeelight-ios-0.2.0.ipa -Algorithm SHA256`.
+Verify it on macOS/Linux with `shasum -a 256 yeelight-ios-0.2.0.ipa`, or on
+Windows with `Get-FileHash .\yeelight-ios-0.2.0.ipa -Algorithm SHA256`.
 
 ---
 
-## Membangun IPA
+## Building the IPA
 
-Di Mac:
+On a Mac:
 
 ```bash
 cd yeelight-re/ios
 bash build.sh
 ```
 
-Skrip akan:
+The script will:
 
-1. memeriksa Xcode,
-2. memasang `xcodegen` bila perlu,
-3. membuat `Yeelight.xcodeproj` dari `project.yml`,
-4. build `Release` untuk `iphoneos` **tanpa code signing**,
-5. mengemas hasilnya menjadi IPA.
+1. check for Xcode,
+2. install `xcodegen` if needed,
+3. generate `Yeelight.xcodeproj` from `project.yml`,
+4. build `Release` for `iphoneos` **without code signing**,
+5. package the result into an IPA.
 
-Keluaran:
+Output:
 
 ```
 yeelight-re/dist/yeelight-ios-0.2.0.ipa
 ```
 
-### Tanpa Mac (GitHub Actions)
+### Without a Mac (GitHub Actions)
 
-Repo ini punya workflow `.github/workflows/ios.yml`. Setiap push yang menyentuh
-folder `ios/` (atau lewat **Actions → iOS IPA → Run workflow**) akan:
+This repository includes the workflow `.github/workflows/ios.yml`. Every push
+that touches the `ios/` folder (or a manual **Actions → iOS IPA → Run workflow**)
+will:
 
-1. checkout di runner macOS milik GitHub,
-2. memasang XcodeGen,
-3. menjalankan `ios/build.sh`,
-4. mengunggah IPA sebagai artifact `yeelight-ios-ipa` (tersimpan 30 hari).
+1. check out the code on GitHub's macOS runner,
+2. install XcodeGen,
+3. run `ios/build.sh`,
+4. upload the IPA as the `yeelight-ios-ipa` artifact (kept for 30 days).
 
-Unduh artifact dari tab **Actions** → pilih run terbaru → **Artifacts**.
-Cocok kalau Mac sedang tidak tersedia; runner ini juga yang memverifikasi kode
-Swift benar-benar bisa dikompilasi.
+Download the artifact from the **Actions** tab → pick the latest run →
+**Artifacts**. This is handy when no Mac is available; the same runner also
+proves that the Swift code really compiles.
 
-### Kalau ingin membuka di Xcode
+### Opening the project in Xcode
 
 ```bash
 cd yeelight-re/ios
@@ -105,147 +107,163 @@ xcodegen generate
 open Yeelight.xcodeproj
 ```
 
-Lalu pilih target **Yeelight** → Signing & Capabilities → pilih tim Apple ID Anda,
-dan Run ke iPhone. Cara ini juga menghasilkan app 7 hari (gratis) atau 1 tahun
-(berbayar).
+Then select the **Yeelight** target → Signing & Capabilities → choose your Apple
+ID team, and Run on your iPhone. This route also gives you a 7-day signature
+(free) or 1 year (paid).
 
 ---
 
-## Memasang di iPhone (sideload)
+## Installing on iPhone (sideload)
 
-### Sideloadly (paling mudah, ada versi Windows)
+### Sideloadly (easiest, available for Windows)
 
-1. Unduh <https://sideloadly.io>, pasang di Mac/PC.
-2. Sambungkan iPhone dengan kabel, percayai komputer.
-3. Seret `yeelight-ios-0.2.0.ipa` ke jendela Sideloadly.
-4. Isi **Apple ID** Anda (dipakai hanya untuk menandatangani app di perangkat).
-5. Klik **Start**. Masukkan password / kode 2FA bila diminta.
-6. Setelah selesai, buka app di iPhone. Kalau muncul "Untrusted Developer":
-   **Settings → General → VPN & Device Management → pilih Apple ID → Trust**.
+1. Download <https://sideloadly.io> and install it on your Mac/PC.
+2. Connect the iPhone with a cable and trust the computer.
+3. Drag `yeelight-ios-0.2.0.ipa` into the Sideloadly window.
+4. Enter your **Apple ID** (used only to sign the app on the device).
+5. Click **Start**. Enter your password / 2FA code when asked.
+6. When it finishes, open the app on the iPhone. If "Untrusted Developer"
+   appears: **Settings → General → VPN & Device Management → select your Apple
+   ID → Trust**.
 
 ### AltStore
 
-1. Pasang AltServer di Mac, lalu AltStore ke iPhone.
-2. Buka AltStore → **+** → pilih file IPA.
-3. Masuk dengan Apple ID saat diminta.
+1. Install AltServer on a Mac, then AltStore on the iPhone.
+2. Open AltStore → **+** → pick the IPA file.
+3. Sign in with your Apple ID when prompted.
 
-### Catatan penting soal gratis
+### Important notes about free signing
 
-- Tanda tangan dengan Apple ID gratis **berlaku 7 hari**, lalu app tidak mau
-  dibuka sampai ditandatangani ulang (Sideloadly/AltStore bisa memperbarui).
-- Maksimal **3 app** per Apple ID.
-- Kalau muncul error "bundle identifier already in use", ganti dulu:
-  `project.yml` → `PRODUCT_BUNDLE_IDENTIFIER`, misalnya
-  `com.rizal.yeelight2`, lalu build ulang.
+- A free Apple ID signature is valid for **7 days**; after that the app will not
+  open until it is signed again (Sideloadly/AltStore can refresh it).
+- A maximum of **3 apps** per Apple ID.
+- If you get "bundle identifier already in use", change it first:
+  `project.yml` → `PRODUCT_BUNDLE_IDENTIFIER`, for example
+  `com.rizal.yeelight2`, then rebuild.
 
 ---
 
-## Izin Local Network (wajib)
+## Local Network permission (required)
 
-iOS memblokir akses ke perangkat LAN sampai Anda menyetujuinya.
+iOS blocks access to LAN devices until you allow it.
 
-Saat pertama kali menekan **Pindai lampu**, akan muncul dialog
+The first time you press **Pindai lampu** ("scan for bulbs"), a dialog appears:
 *"Yeelight would like to find and connect to devices on your local network"* →
-pilih **Allow**.
+choose **Allow**.
 
-Kalau tidak sengaja menolak:
+If you accidentally declined:
 
 **Settings → Privacy & Security → Local Network → Yeelight = ON**
 
-Tanpa izin ini pemindaian akan selesai tanpa hasil dan log menampilkan
-"Tidak ada host dengan TCP 55443".
+Without this permission the scan finishes empty and the log shows
+"No host with TCP 55443".
 
 ---
 
-## Pemakaian
+## Usage
 
-1. Pastikan iPhone dan lampu ada di **Wi-Fi 2.4 GHz yang sama**
-   (bukan Guest Network yang memisahkan klien).
-2. Buka app. Kalau ada IP tersimpan, app langsung mencoba; bila gagal, ia
-   memindai jaringan otomatis.
-3. Atau tekan **Pindai lampu**:
-   - satu lampu → IP diisi dan langsung tersambung,
-   - beberapa lampu → pilih chip IP, lalu **Hubungkan**.
-4. Kolom **Subnet** boleh dikosongkan (memindai semua antarmuka `/24`).
-   Isi manual kalau jaringan Anda bukan `/24`, misalnya `192.168.0.0/24`.
+1. Make sure the iPhone and the bulb are on the **same 2.4 GHz Wi-Fi**
+   (not a Guest Network that isolates clients).
+2. Open the app. If a saved IP exists, the app tries it first; if that fails, it
+   scans the network automatically.
+3. Or press **Pindai lampu** ("scan for bulbs"):
+   - one bulb → the IP is filled in and the app connects immediately,
+   - several bulbs → pick an IP chip, then press **Hubungkan** ("connect").
+4. The **Subnet** field can stay empty (scans every interface as `/24`).
+   Fill it in manually if your network is not a `/24`, for example
+   `192.168.0.0/24`.
 
-### Kalau port 55443 menolak
+### Schedules and timers
 
-Artinya **LAN Control** mati. Buka tab **miIO**:
+- **Schedules** are stored on the iPhone and evaluated with the device clock.
+  The app checks them every 20 seconds while it is active, and catches up when
+  it returns to the foreground.
+- **Local notifications** (tab **Jadwal** → card *Notifikasi alarm*) fire at the
+  scheduled time even when the app is closed, so you are reminded to open the
+  app (or press **Jalankan** on the row) to actually change the light.
+- The bulb firmware only supports a **countdown-off cron** (`cron_add` type 0).
+  A scheduled *turn-on* is executed by the app, never by the bulb.
+- The **timer** (`set_scene ["auto_delay_off", bright, minutes]`) runs inside
+  the firmware, so it keeps working even if the app is closed. Press
+  **Batalkan** ("cancel") to clear it with `cron_del 0`.
 
-- **Cek miIO** — memastikan UDP 54321 menjawab dan apakah token dibocorkan.
-- **Buka LAN Control** — mengirim `set_ps ["cfg_lan_ctrl","1"]`.
+### If port 55443 refuses
 
-Banyak firmware YLDP06YL **tidak membocorkan token** saat handshake. Kalau
-demikian, nyalakan LAN Control **sekali** lewat aplikasi resmi (butuh internet
-saat itu saja). Setelah aktif, app ini bekerja 100% lokal.
+That means **LAN Control** is off. Open the **miIO** tab:
+
+- **Check miIO** — verifies that UDP 54321 responds and whether the token leaks.
+- **Open LAN Control** — sends `set_ps ["cfg_lan_ctrl","1"]`.
+
+Many YLDP06YL firmwares **do not leak the token** during the handshake. If that
+is your case, enable LAN Control **once** with the official app (internet is
+needed only at that moment). After it is on, this app works 100% locally.
 
 ---
 
 ## Troubleshooting
 
-| Gejala | Penyebab | Solusi |
+| Symptom | Cause | Fix |
 |---|---|---|
-| Pindai tidak menemukan apa pun | Izin Local Network ditolak | Settings → Privacy & Security → Local Network → Yeelight = ON |
-| | iPhone di Wi-Fi 5 GHz / beda subnet | Pakai Wi-Fi yang sama dengan lampu, atau isi kolom Subnet |
-| | Guest network memisahkan klien | Matikan isolation / pakai SSID utama |
-| Chip IP muncul tetapi "bukan Yeelight" | Bukan lampu, atau LAN Control mati | Coba tombol miIO |
-| `connection refused` | LAN Control OFF | Tab miIO → Buka LAN Control |
-| App langsung tertutup setelah sideload | Tanda tangan 7 hari habis | Tandatangani ulang dengan Sideloadly/AltStore |
-| Build gagal: "xcodegen not found" | Homebrew belum ada | Install <https://brew.sh> lalu `brew install xcodegen` |
-| Build gagal: SDK tidak ditemukan | Xcode belum diarahkan | `sudo xcode-select -s /Applications/Xcode.app` |
+| Scan finds nothing | Local Network permission denied | Settings → Privacy & Security → Local Network → Yeelight = ON |
+| | iPhone on 5 GHz Wi-Fi / different subnet | Use the same Wi-Fi as the bulb, or fill in the Subnet field |
+| | Guest network isolates clients | Disable isolation / use the main SSID |
+| An IP chip appears but says "not a Yeelight" | Not a bulb, or LAN Control is off | Try the miIO buttons |
+| `connection refused` | LAN Control OFF | miIO tab → Open LAN Control |
+| App closes right after sideloading | 7-day signature expired | Sign again with Sideloadly/AltStore |
+| Build fails: "xcodegen not found" | Homebrew missing | Install <https://brew.sh> then `brew install xcodegen` |
+| Build fails: SDK not found | Xcode not selected | `sudo xcode-select -s /Applications/Xcode.app` |
 
 ---
 
-## Struktur
+## Project layout
 
 ```text
 ios/
-├── build.sh                    # build + kemas IPA
-├── project.yml                 # definisi proyek untuk XcodeGen
+├── build.sh                    # build + package the IPA
+├── project.yml                 # XcodeGen project definition
 └── YeelightApp/
     ├── YeelightApp.swift       # entry point
-    ├── Info.plist              # izin Local Network, versi
-    ├── Assets.xcassets/        # ikon & warna aksen
+    ├── Info.plist              # Local Network permission, version
+    ├── Assets.xcassets/        # icon & accent color
     ├── Core/
-    │   ├── Protocol.swift      # konstanta, state, preset scene/flow
+    │   ├── Protocol.swift      # constants, state, scene/flow presets
     │   ├── BulbClient.swift    # TCP 55443 + JSON-RPC + timeout
-    │   ├── Discovery.swift     # enumerasi NIC, probe TCP, scan, identify
-    │   ├── Miio.swift          # UDP 54321: handshake, set_ps, verifikasi
+    │   ├── Discovery.swift     # NIC enumeration, TCP probe, scan, identify
+    │   ├── Miio.swift          # UDP 54321: handshake, set_ps, verification
     │   ├── Crypto.swift        # MD5 + AES-128-CBC (CommonCrypto)
-    │   ├── Schedule.swift      # model jadwal, next-fire, perintah
-    │   ├── AlarmNotifications.swift # notifikasi lokal mingguan
-    │   ├── BulbError.swift     # error + BulbHit
-    │   └── Theme.swift         # palet & komponen tampilan
+    │   ├── Schedule.swift      # schedule model, next-fire, commands
+    │   ├── AlarmNotifications.swift # weekly local notifications
+    │   ├── BulbError.swift     # errors + BulbHit
+    │   └── Theme.swift         # palette & view components
     ├── Store/
-    │   └── AppStore.swift      # state aplikasi, scan, polling, perintah, jadwal
+    │   └── AppStore.swift      # app state, scan, polling, commands, schedules
     └── Views/
-        ├── RootView.swift      # header + kartu koneksi + tab
-        ├── ControlView.swift   # daya, kecerahan, warna, CT
-        ├── EffectsView.swift   # scene, flow, timer
-        ├── ScheduleView.swift  # form jadwal + daftar + notifikasi
+        ├── RootView.swift      # header + connection card + tabs
+        ├── ControlView.swift   # power, brightness, color, CT
+        ├── EffectsView.swift   # scenes, flows, timer
+        ├── ScheduleView.swift  # schedule form + list + notifications
         ├── DiagnosticsView.swift # miIO + log
-        └── InfoView.swift      # info perangkat, rename, raw
+        └── InfoView.swift      # device info, rename, raw
 ```
 
 ---
 
-## Catatan teknis
+## Technical notes
 
-- **Tanpa dependency eksternal.** Hanya `Network`, `CommonCrypto`, dan SwiftUI.
-- **Tanpa entitlement multicast.** Karena itu SSDP tidak dipakai; pemindaian
-  selalu lewat TCP 55443. Ini justru lebih andal di jaringan yang memblokir
-  multicast — masalah yang sama yang membuat fitur "Pindai subnet" dibuat di
-  versi Windows.
-- **Satu koneksi TCP** dipakai ulang, karena firmware hanya mengizinkan empat
-  koneksi simultan.
-- **Quota 60 perintah/menit** dihormati: slider mengirim perintah saat jari
-  dilepas, bukan setiap piksel.
-- **Jadwal dijalankan oleh app, bukan firmware.** Firmware `color2` hanya
-  menerima cron hitung mundur mati (`cron_add` tipe 0); `cron_add` tipe 1
-  (jadwal nyala) ditolak dengan `-5001 invalid params`. Karena itu app memeriksa
-  jadwal tiap 20 detik selama aktif, dan notifikasi lokal menjaga Anda tetap
-  diingatkan saat app ditangguhkan iOS. Timer hitung mundur tetap berjalan di
-  firmware walau app ditutup.
-- Semua data sensitif (IP, port, subnet, token miIO, jadwal) disimpan di
-  `UserDefaults` perangkat. Tidak ada telemetri.
+- **No external dependencies.** Only `Network`, `CommonCrypto`, and SwiftUI.
+- **No multicast entitlement.** SSDP is therefore not used; discovery always
+  goes through TCP 55443. This is actually more reliable on networks that block
+  multicast — the same problem that motivated the "Scan subnet" feature in the
+  Windows version.
+- **A single TCP connection** is reused, because the firmware allows only four
+  simultaneous connections.
+- **The 60 commands/minute quota** is respected: sliders send a command when the
+  finger is released, not on every pixel.
+- **Schedules are executed by the app, not the firmware.** The `color2` firmware
+  only accepts a countdown-off cron (`cron_add` type 0); `cron_add` type 1
+  (turn-on schedule) is rejected with `-5001 invalid params`. The app therefore
+  checks schedules every 20 seconds while active, and local notifications keep
+  you reminded when iOS suspends it. The countdown timer still runs in the
+  firmware even when the app is closed.
+- All sensitive data (IP, port, subnet, miIO token, schedules) is stored in the
+  device's `UserDefaults`. There is no telemetry.
